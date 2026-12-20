@@ -1,0 +1,1353 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>팀베일리 코트 현황판</title>
+<style>
+  :root {
+    --ground: #F6F7F9;
+    --card: #FFFFFF;
+    --fill: #F3F4F6;
+    --text: #111214;
+    --quiet: #6B7078;
+    --faint: #9AA0A8;
+    --key: #111214;
+    --on-key: #FFFFFF;
+    --team-a: #2563EB;
+    --team-a-bg: rgb(37 99 235 / .12);
+    --team-b: #DC2626;
+    --team-b-bg: rgb(220 38 38 / .12);
+    --green: #16A34A;
+    --green-bg: rgb(22 163 74 / .12);
+    --amber: #D97706;
+    --amber-bg: rgb(217 119 6 / .12);
+    --red: #DC2626;
+    --red-bg: rgb(220 38 38 / .12);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ground: #101114;
+      --card: #1B1D22;
+      --fill: rgb(255 255 255 / .08);
+      --text: #F4F5F7;
+      --quiet: #B6BAC4;
+      --faint: #7E8490;
+      --key: #F4F5F7;
+      --on-key: #111214;
+      --team-a: #60A5FA;
+      --team-a-bg: rgb(96 165 250 / .18);
+      --team-b: #F87171;
+      --team-b-bg: rgb(248 113 113 / .18);
+      --green: #4ADE80;
+      --green-bg: rgb(74 222 128 / .16);
+      --amber: #FBBF24;
+      --amber-bg: rgb(251 191 36 / .16);
+      --red: #F87171;
+      --red-bg: rgb(248 113 113 / .16);
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--ground);
+    color: var(--text);
+    font-family: Pretendard, system-ui, -apple-system, sans-serif;
+    font-variant-numeric: tabular-nums;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+    -webkit-tap-highlight-color: transparent;
+    padding-bottom: calc(32px + env(safe-area-inset-bottom));
+  }
+  .wrap {
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 14px 14px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  /* Header */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .brand-icon {
+    width: 34px;
+    height: 34px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 26px;
+    line-height: 1;
+  }
+  .brand-title {
+    margin: 0;
+    font-size: 19px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  .brand-sub {
+    font-size: 12px;
+    color: var(--quiet);
+    margin-top: 1px;
+  }
+  .top-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  /* Buttons & controls */
+  .btn {
+    appearance: none;
+    border: 0;
+    background: var(--fill);
+    color: var(--text);
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 600;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+    transition: transform 120ms ease-out, opacity 120ms ease-out;
+  }
+  .btn:active:not(:disabled) { transform: scale(.97); }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .btn.primary { background: var(--key); color: var(--on-key); }
+  .btn.green { background: var(--green-bg); color: var(--green); }
+  .btn.danger { background: var(--red-bg); color: var(--red); }
+  .btn.amber { background: var(--amber-bg); color: var(--amber); }
+  .btn.sm { min-height: 38px; padding: 0 11px; font-size: 13px; }
+
+  .sel, .inp {
+    appearance: none;
+    border: 0;
+    background: var(--fill);
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    min-height: 44px;
+    padding: 0 12px;
+    border-radius: 12px;
+    outline: none;
+  }
+  .sel:focus, .inp:focus {
+    box-shadow: 0 0 0 2px var(--key);
+  }
+
+  /* Hero auto announce bar */
+  .hero {
+    background: linear-gradient(135deg, #14181F 0%, #1E3A8A 60%, #2563EB 100%);
+    border-radius: 20px;
+    padding: 16px 18px;
+    color: #FFFFFF;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .hero-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .hero-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+  }
+  .hero-desc {
+    font-size: 12.5px;
+    color: rgb(255 255 255 / .75);
+    margin-top: 2px;
+  }
+  .hero-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .hero-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 12px;
+    border-radius: 12px;
+    background: rgb(255 255 255 / .12);
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .hero-check input {
+    width: 18px;
+    height: 18px;
+    accent-color: #FFFFFF;
+  }
+  .hero-sel {
+    appearance: none;
+    border: 0;
+    background: rgb(255 255 255 / .16);
+    color: #FFFFFF;
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 600;
+    min-height: 44px;
+    padding: 0 12px;
+    border-radius: 12px;
+  }
+  .hero-sel option { color: #111214; background: #FFFFFF; }
+  .hero-btn {
+    appearance: none;
+    border: 0;
+    background: #FFFFFF;
+    color: #111214;
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 700;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 12px;
+    cursor: pointer;
+  }
+  .hero-btn.ghost {
+    background: rgb(255 255 255 / .16);
+    color: #FFFFFF;
+  }
+  .hero-btn:disabled { opacity: .4; cursor: default; }
+
+  /* Courts grid */
+  .courts-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  @media (min-width: 720px) {
+    .courts-grid { grid-template-columns: repeat(3, 1fr); }
+  }
+  .card {
+    background: var(--card);
+    border-radius: 20px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .court-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .court-num {
+    font-size: 16px;
+    font-weight: 800;
+  }
+  .court-badge {
+    font-size: 12px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--fill);
+    color: var(--quiet);
+  }
+  .court-badge.live {
+    background: var(--green-bg);
+    color: var(--green);
+  }
+  .court-badge.ready {
+    background: var(--amber-bg);
+    color: var(--amber);
+  }
+  .timer {
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+  }
+  .match-box {
+    background: var(--fill);
+    border-radius: 14px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 82px;
+    justify-content: center;
+  }
+  .team-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 15px;
+    font-weight: 700;
+  }
+  .team-tag {
+    font-size: 11px;
+    font-weight: 800;
+    padding: 3px 7px;
+    border-radius: 6px;
+    flex-shrink: 0;
+  }
+  .team-tag.a { background: var(--team-a-bg); color: var(--team-a); }
+  .team-tag.b { background: var(--team-b-bg); color: var(--team-b); }
+  .court-foot {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .court-foot .sel { flex: 1; min-width: 0; font-size: 13px; }
+  .court-foot .btn { flex: 1; }
+
+  /* Section header */
+  .sec-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .sec-title {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .count-pill {
+    font-size: 12px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--fill);
+    color: var(--quiet);
+  }
+
+  /* Queue */
+  .queue-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .queue-item {
+    background: var(--fill);
+    border-radius: 14px;
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .queue-info {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .queue-order {
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--on-key);
+    background: var(--key);
+    padding: 4px 9px;
+    border-radius: 999px;
+  }
+  .queue-teams {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 14.5px;
+    font-weight: 700;
+  }
+  .queue-actions {
+    display: flex;
+    gap: 6px;
+  }
+
+  /* Unassigned players */
+  .sort-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .players-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 8px;
+  }
+  .p-card {
+    appearance: none;
+    border: 0;
+    background: var(--fill);
+    color: var(--text);
+    border-radius: 14px;
+    padding: 11px 12px;
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-height: 68px;
+    transition: transform 120ms ease-out, box-shadow 120ms ease-out;
+  }
+  .p-card:active { transform: scale(.97); }
+  .p-card.sel-a {
+    background: var(--team-a-bg);
+    box-shadow: 0 0 0 2px var(--team-a);
+  }
+  .p-card.sel-b {
+    background: var(--team-b-bg);
+    box-shadow: 0 0 0 2px var(--team-b);
+  }
+  .p-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .p-name {
+    font-size: 15px;
+    font-weight: 700;
+  }
+  .p-team-mark {
+    font-size: 11px;
+    font-weight: 800;
+    padding: 2px 6px;
+    border-radius: 6px;
+  }
+  .p-card.sel-a .p-team-mark { background: var(--team-a); color: #fff; }
+  .p-card.sel-b .p-team-mark { background: var(--team-b); color: #fff; }
+  .p-meta {
+    font-size: 12px;
+    color: var(--quiet);
+  }
+
+  .pick-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    background: var(--fill);
+    border-radius: 14px;
+    padding: 10px 12px;
+  }
+  .pick-status {
+    display: flex;
+    gap: 10px;
+    font-size: 13.5px;
+    font-weight: 700;
+    flex-wrap: wrap;
+  }
+
+  /* Sheet / Modal */
+  .sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgb(0 0 0 / .45);
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    z-index: 50;
+  }
+  @media (min-width: 640px) {
+    .sheet-backdrop { align-items: center; padding: 20px; }
+  }
+  .sheet {
+    background: var(--card);
+    width: 100%;
+    max-width: 640px;
+    max-height: 86vh;
+    border-radius: 22px 22px 0 0;
+    padding: 18px 18px calc(20px + env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow: hidden;
+  }
+  @media (min-width: 640px) {
+    .sheet { border-radius: 22px; padding-bottom: 20px; }
+  }
+  .sheet-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .sheet-title {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 800;
+  }
+  .sheet-body {
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding-right: 2px;
+  }
+  .list-row {
+    background: var(--fill);
+    border-radius: 12px;
+    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .chips-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .form-grid .full { grid-column: 1 / -1; }
+  .hidden { display: none !important; }
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(20px + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    background: var(--key);
+    color: var(--on-key);
+    padding: 10px 16px;
+    border-radius: 999px;
+    font-size: 13.5px;
+    font-weight: 600;
+    z-index: 80;
+    box-shadow: 0 8px 24px rgb(0 0 0 / .2);
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-icon" aria-hidden="true">🏸</span>
+      <div>
+        <h1 class="brand-title">팀베일리 코트 현황판</h1>
+        <div class="brand-sub" id="statusSub">대기 0경기 · 참석 0명</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="btn" id="btnAttendees">이번 모임 참석자</button>
+      <button class="btn" id="btnMembers">회원 관리</button>
+      <button class="btn danger" id="btnNewMeeting">새 모임 시작</button>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="hero-row">
+      <div>
+        <h2 class="hero-title">모든 코트 공통 자동 음성 안내</h2>
+        <div class="hero-desc">경기 중인 코트가 설정 시간에 도달하면 대기 1번 경기를 5초 간격으로 3회 방송해요.</div>
+      </div>
+      <div class="hero-controls">
+        <label class="hero-check">
+          <input type="checkbox" id="chkAuto">
+          <span>자동 안내</span>
+        </label>
+        <select class="hero-sel" id="selAutoMin" aria-label="자동 안내 시간">
+          <option value="5">5분</option>
+          <option value="10">10분</option>
+          <option value="15">15분</option>
+          <option value="20">20분</option>
+          <option value="25">25분</option>
+        </select>
+        <button class="hero-btn" id="btnTestSound">🔊 소리 테스트</button>
+        <button class="hero-btn" id="btnSpeakNow">준비 안내 3회</button>
+        <button class="hero-btn ghost" id="btnStopSpeak" disabled>방송 중단</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="courts-grid" id="courtsGrid"></section>
+
+  <section class="card">
+    <div class="sec-head">
+      <h2 class="sec-title">대기줄 <span class="count-pill" id="queueCount">0경기</span></h2>
+      <div style="font-size:12.5px;color:var(--quiet)">빈 코트가 생기면 1번 경기가 자동 배정돼요</div>
+    </div>
+    <div class="queue-list" id="queueList"></div>
+  </section>
+
+  <section class="card">
+    <div class="sec-head">
+      <h2 class="sec-title">조 편성 전 <span class="count-pill" id="unassignedCount">0명</span></h2>
+      <div class="sort-row">
+        <select class="sel" id="selSort" aria-label="정렬 기준">
+          <option value="name">이름순</option>
+          <option value="wait">대기 시간순</option>
+          <option value="games">게임 수순</option>
+        </select>
+        <button class="btn sm" id="btnSortDir">오름차순</button>
+      </div>
+    </div>
+    <div style="font-size:12.5px;color:var(--quiet)">앞의 두 명은 A팀(파랑), 다음 두 명은 B팀(빨강)이에요. 4명을 순서대로 탭하세요.</div>
+    <div class="players-grid" id="playersGrid"></div>
+    <div class="pick-bar">
+      <div class="pick-status">
+        <span style="color:var(--team-a)" id="pickAText">A팀 · 0/2명</span>
+        <span style="color:var(--team-b)" id="pickBText">B팀 · 0/2명</span>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="btn sm" id="btnClearPick">선택 비우기</button>
+        <button class="btn primary sm" id="btnAddQueue" disabled>대기줄에 추가</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- Sheet container -->
+<div class="sheet-backdrop hidden" id="sheetBackdrop">
+  <div class="sheet" id="sheetContent"></div>
+</div>
+<div class="toast hidden" id="toast"></div>
+
+<script>
+const DEFAULT_MEMBERS = [];
+
+const INITIAL_ATTENDEE_CODES = [];
+
+function loadJSON(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch { return fallback; }
+}
+function saveJSON(key, val) {
+  try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
+}
+
+let members = loadJSON("tb_members", DEFAULT_MEMBERS);
+let attendees = loadJSON("tb_attendees", null);
+if (!attendees) {
+  const now = Date.now();
+  attendees = INITIAL_ATTENDEE_CODES.map(code => {
+    const m = members.find(x => x.code === code);
+    return { id: "m_" + code, code, name: m.name, nick: m.nick, gender: m.gender, grade: m.grade, isGuest: false, games: 0, waitSince: now };
+  });
+}
+let courts = loadJSON("tb_courts", [
+  { num: 1, match: null, status: "empty", startedAt: null, announced: false },
+  { num: 2, match: null, status: "empty", startedAt: null, announced: false },
+  { num: 3, match: null, status: "empty", startedAt: null, announced: false }
+]);
+let queue = loadJSON("tb_queue", []);
+let settings = loadJSON("tb_settings", {
+  autoAnnounce: true,
+  autoMinutes: 15,
+  displayMode: "name_nick",
+  sortBy: "name",
+  sortAsc: true
+});
+
+let selectedIds = [];
+let speakTimers = [];
+let isSpeaking = false;
+
+function persistAll() {
+  saveJSON("tb_members", members);
+  saveJSON("tb_attendees", attendees);
+  saveJSON("tb_courts", courts);
+  saveJSON("tb_queue", queue);
+  saveJSON("tb_settings", settings);
+}
+
+function showToast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.remove("hidden");
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => el.classList.add("hidden"), 2400);
+}
+
+function fmtLabel(p) {
+  if (!p) return "";
+  if (p.nick) {
+    return settings.displayMode === "nick_name" ? `${p.nick} · ${p.name}` : `${p.name} · ${p.nick}`;
+  }
+  return p.name;
+}
+
+function fmtShortName(p) {
+  return p ? p.name : "";
+}
+
+function fmtTime(ms) {
+  const sec = Math.max(0, Math.floor(ms / 1000));
+  const m = String(Math.floor(sec / 60)).padStart(2, "0");
+  const s = String(sec % 60).padStart(2, "0");
+  return `${m}:${s}`;
+}
+
+function fmtWait(ms) {
+  const sec = Math.max(0, Math.floor(ms / 1000));
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${m}분 ${String(s).padStart(2, "0")}초 대기`;
+}
+
+function getBusyIds() {
+  const s = new Set();
+  courts.forEach(c => {
+    if (c.match) [...c.match.a, ...c.match.b].forEach(id => s.add(id));
+  });
+  queue.forEach(q => [...q.a, ...q.b].forEach(id => s.add(id)));
+  return s;
+}
+
+function findPlayer(id) {
+  return attendees.find(a => a.id === id);
+}
+
+function autoAssignCourts() {
+  let changed = false;
+  for (const c of courts) {
+    if (!c.match && queue.length > 0) {
+      const next = queue.shift();
+      c.match = next;
+      c.status = "ready";
+      c.startedAt = null;
+      c.announced = false;
+      changed = true;
+    }
+  }
+  if (changed) persistAll();
+}
+
+let beepUrl = null;
+function ensureBeepUrl() {
+  if (beepUrl) return beepUrl;
+  const sampleRate = 8000;
+  const duration = 0.22;
+  const numSamples = Math.floor(sampleRate * duration);
+  const buffer = new ArrayBuffer(44 + numSamples);
+  const view = new DataView(buffer);
+  const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+  writeStr(0, "RIFF");
+  view.setUint32(4, 36 + numSamples, true);
+  writeStr(8, "WAVE");
+  writeStr(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate, true);
+  view.setUint16(32, 1, true);
+  view.setUint16(34, 8, true);
+  writeStr(36, "data");
+  view.setUint32(40, numSamples, true);
+  for (let i = 0; i < numSamples; i++) {
+    const env = Math.max(0, 1 - i / numSamples);
+    const val = 128 + Math.round(90 * env * Math.sin(2 * Math.PI * 880 * (i / sampleRate)));
+    view.setUint8(44 + i, val);
+  }
+  beepUrl = URL.createObjectURL(new Blob([buffer], { type: "audio/wav" }));
+  return beepUrl;
+}
+
+function playBeep() {
+  try {
+    const audio = new Audio(ensureBeepUrl());
+    audio.volume = 0.85;
+    audio.play().catch(() => {});
+  } catch {}
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const ctx = new AC();
+    if (ctx.state === "suspended") ctx.resume().catch(() => {});
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.value = 880;
+    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.2);
+  } catch {}
+}
+
+function stopBroadcast() {
+  speakTimers.forEach(t => clearTimeout(t));
+  speakTimers = [];
+  isSpeaking = false;
+  if ("speechSynthesis" in window) {
+    try { window.speechSynthesis.cancel(); } catch {}
+  }
+  document.getElementById("btnStopSpeak").disabled = true;
+}
+
+function speakText(text) {
+  playBeep();
+  if (!("speechSynthesis" in window)) {
+    showToast("이 기기에서는 음성 안내가 지원되지 않아요");
+    return;
+  }
+  try {
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "ko-KR";
+    u.rate = 0.96;
+    const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+    const koVoice = voices.find(v => (v.lang || "").toLowerCase().startsWith("ko"));
+    if (koVoice) u.voice = koVoice;
+    u.onerror = () => {
+      showToast("음성 출력이 막혔어요. 기기의 음성 안내 설정을 확인해 주세요");
+    };
+    window.speechSynthesis.speak(u);
+  } catch {
+    showToast("음성 출력에 실패했어요");
+  }
+}
+
+function broadcastNextMatch(times = 3) {
+  if (queue.length === 0) {
+    showToast("대기 1번 경기가 없어요");
+    return;
+  }
+  stopBroadcast();
+  const q = queue[0];
+  const names = [...q.a, ...q.b].map(id => fmtShortName(findPlayer(id))).filter(Boolean);
+  const text = `다음 경기 준비하세요. ${names.join(", ")} 님, 곧 입장해 주세요.`;
+  isSpeaking = true;
+  document.getElementById("btnStopSpeak").disabled = false;
+
+  for (let i = 0; i < times; i++) {
+    const t = setTimeout(() => {
+      speakText(text);
+      if (i === times - 1) {
+        const endT = setTimeout(() => {
+          isSpeaking = false;
+          document.getElementById("btnStopSpeak").disabled = true;
+        }, 3500);
+        speakTimers.push(endT);
+      }
+    }, i * 5000);
+    speakTimers.push(t);
+  }
+  showToast("대기 1번 경기 준비 안내를 방송합니다");
+}
+
+function renderCourts() {
+  const grid = document.getElementById("courtsGrid");
+  const now = Date.now();
+  grid.innerHTML = courts.map((c, idx) => {
+    const badgeClass = c.status === "playing" ? "live" : c.status === "ready" ? "ready" : "";
+    const badgeText = c.status === "playing" ? "경기 중" : c.status === "ready" ? "입장 대기" : "비어 있음";
+    const elapsed = c.status === "playing" && c.startedAt ? fmtTime(now - c.startedAt) : "00:00";
+
+    let matchHtml = `<div style="color:var(--quiet);font-size:13.5px;text-align:center">배정된 플레이어 없음</div>`;
+    if (c.match) {
+      const aNames = c.match.a.map(id => fmtLabel(findPlayer(id)) || "탈퇴").join(" · ");
+      const bNames = c.match.b.map(id => fmtLabel(findPlayer(id)) || "탈퇴").join(" · ");
+      matchHtml = `
+        <div class="team-line"><span class="team-tag a">A</span><span>${aNames}</span></div>
+        <div class="team-line"><span class="team-tag b">B</span><span>${bNames}</span></div>
+      `;
+    }
+
+    const otherCourts = courts.filter(x => x.num !== c.num).map(x => `<option value="${x.num}">${x.num}번과 교체</option>`).join("");
+    const mainBtn = c.status === "playing"
+      ? `<button class="btn danger" onclick="finishCourt(${idx})">경기 종료</button>`
+      : `<button class="btn green" onclick="startCourt(${idx})" ${c.match ? "" : "disabled"}>경기 시작</button>`;
+
+    return `
+      <article class="card">
+        <div class="court-head">
+          <span class="court-num">${c.num}번 코트</span>
+          <span class="court-badge ${badgeClass}">${badgeText}</span>
+        </div>
+        <div class="timer" data-court-timer="${idx}">${elapsed}</div>
+        <div class="match-box">${matchHtml}</div>
+        <div class="court-foot">
+          <select class="sel" onchange="swapCourt(${idx}, this.value); this.value='';" aria-label="${c.num}번 코트 위치 바꾸기">
+            <option value="">위치 바꾸기</option>
+            ${otherCourts}
+          </select>
+          ${mainBtn}
+        </div>
+      </article>
+    `;
+  }).join("");
+}
+
+function renderQueue() {
+  const list = document.getElementById("queueList");
+  document.getElementById("queueCount").textContent = `${queue.length}경기`;
+  document.getElementById("btnSpeakNow").disabled = queue.length === 0;
+
+  if (queue.length === 0) {
+    list.innerHTML = `<div style="color:var(--quiet);font-size:13.5px;padding:6px 0">대기 중인 복식 경기가 없어요. 아래에서 4명을 선택해 추가하세요.</div>`;
+    return;
+  }
+
+  list.innerHTML = queue.map((q, idx) => {
+    const aNames = q.a.map(id => fmtLabel(findPlayer(id))).join(" · ");
+    const bNames = q.b.map(id => fmtLabel(findPlayer(id))).join(" · ");
+    return `
+      <div class="queue-item">
+        <div class="queue-info">
+          <span class="queue-order">대기 ${idx + 1}</span>
+          <div class="queue-teams">
+            <span style="color:var(--team-a)">${aNames}</span>
+            <span style="color:var(--quiet);font-size:12px">vs</span>
+            <span style="color:var(--team-b)">${bNames}</span>
+          </div>
+        </div>
+        <div class="queue-actions">
+          ${idx > 0 ? `<button class="btn sm" onclick="moveQueue(${idx}, -1)">▲</button>` : ""}
+          ${idx < queue.length - 1 ? `<button class="btn sm" onclick="moveQueue(${idx}, 1)">▼</button>` : ""}
+          <button class="btn sm danger" onclick="removeQueue(${idx})">취소</button>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+function renderUnassigned() {
+  const busy = getBusyIds();
+  const list = attendees.filter(a => !busy.has(a.id));
+  const now = Date.now();
+
+  list.sort((x, y) => {
+    let cmp = 0;
+    if (settings.sortBy === "name") cmp = x.name.localeCompare(y.name, "ko");
+    else if (settings.sortBy === "wait") cmp = x.waitSince - y.waitSince;
+    else if (settings.sortBy === "games") cmp = x.games - y.games;
+    return settings.sortAsc ? cmp : -cmp;
+  });
+
+  document.getElementById("unassignedCount").textContent = `${list.length}명`;
+  document.getElementById("statusSub").textContent = `대기 ${queue.length}경기 · 참석 ${attendees.length}명`;
+
+  const grid = document.getElementById("playersGrid");
+  if (list.length === 0) {
+    grid.innerHTML = `<div style="color:var(--quiet);font-size:13.5px;grid-column:1/-1">모두 코트 또는 대기줄에 배정되어 있어요.</div>`;
+  } else {
+    grid.innerHTML = list.map(p => {
+      const selIdx = selectedIds.indexOf(p.id);
+      const cls = selIdx === 0 || selIdx === 1 ? "sel-a" : selIdx === 2 || selIdx === 3 ? "sel-b" : "";
+      const mark = selIdx === 0 || selIdx === 1 ? "A팀" : selIdx === 2 || selIdx === 3 ? "B팀" : "";
+      const role = p.isGuest ? "게스트" : "회원";
+      const grade = p.grade || "-";
+      return `
+        <button class="p-card ${cls}" onclick="togglePick('${p.id}')">
+          <div class="p-top">
+            <span class="p-name">${fmtLabel(p)}</span>
+            ${mark ? `<span class="p-team-mark">${mark}</span>` : ""}
+          </div>
+          <div class="p-meta">${role} · ${grade} · ${p.games}G</div>
+          <div class="p-meta" data-wait-id="${p.id}">${fmtWait(now - p.waitSince)}</div>
+        </button>
+      `;
+    }).join("");
+  }
+
+  const aCnt = Math.min(2, selectedIds.length);
+  const bCnt = Math.max(0, selectedIds.length - 2);
+  document.getElementById("pickAText").textContent = `A팀 · ${aCnt}/2명`;
+  document.getElementById("pickBText").textContent = `B팀 · ${bCnt}/2명`;
+  document.getElementById("btnAddQueue").disabled = selectedIds.length !== 4;
+}
+
+function renderAll() {
+  document.getElementById("chkAuto").checked = settings.autoAnnounce;
+  document.getElementById("selAutoMin").value = String(settings.autoMinutes);
+  document.getElementById("selSort").value = settings.sortBy;
+  document.getElementById("btnSortDir").textContent = settings.sortAsc ? "오름차순" : "내림차순";
+  renderCourts();
+  renderQueue();
+  renderUnassigned();
+}
+
+window.togglePick = function(id) {
+  const idx = selectedIds.indexOf(id);
+  if (idx >= 0) {
+    selectedIds.splice(idx, 1);
+  } else {
+    if (selectedIds.length >= 4) {
+      showToast("4명까지 선택할 수 있어요");
+      return;
+    }
+    selectedIds.push(id);
+  }
+  renderUnassigned();
+};
+
+window.startCourt = function(idx) {
+  const c = courts[idx];
+  if (!c.match) return;
+  c.status = "playing";
+  c.startedAt = Date.now();
+  c.announced = false;
+  persistAll();
+  renderAll();
+};
+
+window.finishCourt = function(idx) {
+  const c = courts[idx];
+  if (!c.match) return;
+  const now = Date.now();
+  [...c.match.a, ...c.match.b].forEach(id => {
+    const p = findPlayer(id);
+    if (p) {
+      p.games += 1;
+      p.waitSince = now;
+    }
+  });
+  c.match = null;
+  c.status = "empty";
+  c.startedAt = null;
+  c.announced = false;
+  autoAssignCourts();
+  persistAll();
+  renderAll();
+  showToast(`${c.num}번 코트 경기를 마쳤어요`);
+};
+
+window.swapCourt = function(idx, targetNumStr) {
+  const targetNum = Number(targetNumStr);
+  if (!targetNum) return;
+  const tIdx = courts.findIndex(c => c.num === targetNum);
+  if (tIdx < 0 || tIdx === idx) return;
+  const a = courts[idx], b = courts[tIdx];
+  [a.match, b.match] = [b.match, a.match];
+  [a.status, b.status] = [b.status, a.status];
+  [a.startedAt, b.startedAt] = [b.startedAt, a.startedAt];
+  [a.announced, b.announced] = [b.announced, a.announced];
+  persistAll();
+  renderAll();
+  showToast(`${a.num}번과 ${b.num}번 코트를 바꿨어요`);
+};
+
+window.moveQueue = function(idx, dir) {
+  const nIdx = idx + dir;
+  if (nIdx < 0 || nIdx >= queue.length) return;
+  [queue[idx], queue[nIdx]] = [queue[nIdx], queue[idx]];
+  persistAll();
+  renderAll();
+};
+
+window.removeQueue = function(idx) {
+  queue.splice(idx, 1);
+  persistAll();
+  renderAll();
+};
+
+document.getElementById("btnClearPick").onclick = () => {
+  selectedIds = [];
+  renderUnassigned();
+};
+
+document.getElementById("btnAddQueue").onclick = () => {
+  if (selectedIds.length !== 4) return;
+  queue.push({ a: selectedIds.slice(0, 2), b: selectedIds.slice(2, 4) });
+  selectedIds = [];
+  autoAssignCourts();
+  persistAll();
+  renderAll();
+  showToast("대기줄에 추가했어요");
+};
+
+document.getElementById("chkAuto").onchange = e => {
+  settings.autoAnnounce = e.target.checked;
+  persistAll();
+};
+document.getElementById("selAutoMin").onchange = e => {
+  settings.autoMinutes = Number(e.target.value);
+  persistAll();
+};
+document.getElementById("btnTestSound").onclick = () => {
+  speakText("블루투스 스피커 음성 테스트입니다.");
+  showToast("테스트 소리를 보냈어요");
+};
+document.getElementById("btnSpeakNow").onclick = () => broadcastNextMatch(3);
+document.getElementById("btnStopSpeak").onclick = () => {
+  stopBroadcast();
+  showToast("안내 방송을 중단했어요");
+};
+
+document.getElementById("selSort").onchange = e => {
+  settings.sortBy = e.target.value;
+  persistAll();
+  renderUnassigned();
+};
+document.getElementById("btnSortDir").onclick = () => {
+  settings.sortAsc = !settings.sortAsc;
+  persistAll();
+  renderAll();
+};
+
+/* Sheets */
+function openSheet(html) {
+  document.getElementById("sheetContent").innerHTML = html;
+  document.getElementById("sheetBackdrop").classList.remove("hidden");
+}
+function closeSheet() {
+  document.getElementById("sheetBackdrop").classList.add("hidden");
+}
+document.getElementById("sheetBackdrop").onclick = e => {
+  if (e.target.id === "sheetBackdrop") closeSheet();
+};
+
+document.getElementById("btnNewMeeting").onclick = () => {
+  openSheet(`
+    <div class="sheet-head">
+      <h2 class="sheet-title">새 모임 시작</h2>
+      <button class="btn sm" onclick="closeSheet()">닫기</button>
+    </div>
+    <div class="sheet-body">
+      <div style="font-size:14px;color:var(--quiet);line-height:1.5">
+        현재 진행 중인 코트와 대기줄을 비우고, 오늘 참석자들의 게임 수(G)와 대기 시간을 0으로 초기화할까요? (등록 회원 명단은 그대로 유지돼요)
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button class="btn" onclick="closeSheet()">취소</button>
+        <button class="btn danger" onclick="confirmNewMeeting()">초기화하고 시작</button>
+      </div>
+    </div>
+  `);
+};
+
+window.confirmNewMeeting = function() {
+  stopBroadcast();
+  courts = [
+    { num: 1, match: null, status: "empty", startedAt: null, announced: false },
+    { num: 2, match: null, status: "empty", startedAt: null, announced: false },
+    { num: 3, match: null, status: "empty", startedAt: null, announced: false }
+  ];
+  queue = [];
+  selectedIds = [];
+  const now = Date.now();
+  attendees.forEach(a => { a.games = 0; a.waitSince = now; });
+  persistAll();
+  closeSheet();
+  renderAll();
+  showToast("새 모임을 시작했어요");
+};
+
+/* Attendees Sheet */
+function renderAttendeesSheet(noticeMsg = "") {
+  const attCodes = new Set(attendees.filter(a => !a.isGuest).map(a => a.code));
+  const nonAtt = members.filter(m => !attCodes.has(m.code)).sort((a,b) => a.name.localeCompare(b.name, "ko"));
+  const sortedAtt = [...attendees].sort((a,b) => a.name.localeCompare(b.name, "ko"));
+  const busy = getBusyIds();
+
+  openSheet(`
+    <div class="sheet-head">
+      <h2 class="sheet-title">이번 모임 참석자 (${attendees.length}명)</h2>
+      <button type="button" class="btn sm" data-action="close-sheet">닫기</button>
+    </div>
+    <div class="sheet-body" id="attSheetBody">
+      ${noticeMsg ? `<div style="background:var(--amber-bg);color:var(--amber);padding:10px 12px;border-radius:12px;font-size:13px;font-weight:700">${noticeMsg}</div>` : ""}
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <span style="font-size:13px;color:var(--quiet)">표시 방식</span>
+        <button type="button" class="btn sm ${settings.displayMode === 'nick_name' ? 'primary' : ''}" data-action="display-mode" data-mode="nick_name">별명 / 이름</button>
+        <button type="button" class="btn sm ${settings.displayMode === 'name_nick' ? 'primary' : ''}" data-action="display-mode" data-mode="name_nick">이름 / 별명</button>
+      </div>
+      <div style="display:flex;gap:8px">
+        <input class="inp" id="guestNameInp" placeholder="게스트 이름 입력" style="flex:1">
+        <button type="button" class="btn primary" data-action="add-guest">게스트 추가</button>
+      </div>
+      <div style="font-size:14px;font-weight:700;margin-top:4px">참석자</div>
+      ${sortedAtt.map(a => {
+        const isBusy = busy.has(a.id);
+        return `
+        <div class="list-row">
+          <div>
+            <div style="font-weight:700">${fmtLabel(a)}</div>
+            <div style="font-size:12px;color:var(--quiet)">${a.isGuest ? "게스트" : "회원"} · ${a.gender || "-"} · ${a.grade || "-"}${isBusy ? " · 코트/대기 배정됨" : ""}</div>
+          </div>
+          <button type="button" class="btn sm ${isBusy ? '' : 'danger'}" data-action="remove-att" data-id="${a.id}">${isBusy ? "경기·대기 중" : "참석 취소"}</button>
+        </div>
+      `;}).join("")}
+      <div style="font-size:14px;font-weight:700;margin-top:6px">미참석 회원 (${nonAtt.length}명)</div>
+      <div class="chips-wrap">
+        ${nonAtt.map(m => `<button type="button" class="btn sm" data-action="add-member" data-code="${m.code}">${fmtLabel(m)} +</button>`).join("")}
+      </div>
+    </div>
+  `);
+}
+
+document.getElementById("sheetContent").addEventListener("click", e => {
+  const btn = e.target.closest("[data-action]");
+  if (!btn) return;
+  const act = btn.getAttribute("data-action");
+  if (act === "close-sheet") {
+    closeSheet();
+  } else if (act === "display-mode") {
+    settings.displayMode = btn.getAttribute("data-mode");
+    persistAll();
+    renderAll();
+    renderAttendeesSheet();
+  } else if (act === "add-guest") {
+    const inp = document.getElementById("guestNameInp");
+    const name = inp ? inp.value.trim() : "";
+    if (!name) {
+      renderAttendeesSheet("게스트 이름을 먼저 입력해 주세요.");
+      return;
+    }
+    attendees.push({
+      id: "g_" + Date.now() + "_" + Math.random().toString(36).slice(2,6),
+      code: "", name, nick: "", gender: "", grade: "게스트",
+      isGuest: true, games: 0, waitSince: Date.now()
+    });
+    persistAll();
+    renderAll();
+    renderAttendeesSheet(`${name} 님을 게스트로 추가했어요.`);
+  } else if (act === "add-member") {
+    const code = btn.getAttribute("data-code");
+    const m = members.find(x => x.code === code);
+    if (!m) return;
+    if (!attendees.some(a => !a.isGuest && a.code === code)) {
+      attendees.push({
+        id: "m_" + m.code, code: m.code, name: m.name, nick: m.nick,
+        gender: m.gender, grade: m.grade, isGuest: false, games: 0, waitSince: Date.now()
+      });
+      persistAll();
+      renderAll();
+      renderAttendeesSheet(`${m.name} 님을 참석자로 추가했어요.`);
+    }
+  } else if (act === "remove-att") {
+    const id = btn.getAttribute("data-id");
+    const p = findPlayer(id);
+    if (getBusyIds().has(id)) {
+      renderAttendeesSheet(`${p ? p.name : "해당"} 님은 코트 경기 중이거나 대기줄에 있어 먼저 종료/취소해야 뺄 수 있어요.`);
+      return;
+    }
+    attendees = attendees.filter(a => a.id !== id);
+    selectedIds = selectedIds.filter(x => x !== id);
+    persistAll();
+    renderAll();
+    renderAttendeesSheet(`${p ? p.name : ""} 참석을 취소했어요.`);
+  }
+});
+
+document.getElementById("btnAttendees").onclick = () => renderAttendeesSheet();
+
+/* Members Sheet */
+function renderMembersSheet(editCode = null) {
+  const sorted = [...members].sort((a,b) => a.name.localeCompare(b.name, "ko"));
+  const editing = editCode ? members.find(m => m.code === editCode) : null;
+
+  openSheet(`
+    <div class="sheet-head">
+      <h2 class="sheet-title">회원 관리 (${members.length}명)</h2>
+      <button class="btn sm" onclick="closeSheet()">닫기</button>
+    </div>
+    <div class="sheet-body">
+      <div class="form-grid">
+        <input class="inp" id="mName" placeholder="이름 *" value="${editing ? editing.name : ''}">
+        <input class="inp" id="mNick" placeholder="별명" value="${editing ? editing.nick : ''}">
+        <select class="sel" id="mGender">
+          <option value="">성별 선택</option>
+          <option value="남" ${editing && editing.gender === "남" ? "selected" : ""}>남</option>
+          <option value="여" ${editing && editing.gender === "여" ? "selected" : ""}>여</option>
+        </select>
+        <input class="inp" id="mGrade" placeholder="급수 (예: D)" value="${editing ? editing.grade : ''}">
+        <input class="inp full" id="mPhone" placeholder="전화번호" value="${editing ? editing.phone : ''}">
+        <button class="btn primary full" onclick="saveMember('${editing ? editing.code : ''}')">${editing ? "회원 수정 저장" : "새 회원 등록"}</button>
+      </div>
+      ${sorted.map(m => `
+        <div class="list-row">
+          <div>
+            <div style="font-weight:700">${m.name}${m.nick ? " · " + m.nick : ""}</div>
+            <div style="font-size:12px;color:var(--quiet)">코드 ${m.code} · ${m.gender || "-"} · ${m.grade || "미입력"}</div>
+          </div>
+          <div style="display:flex;gap:6px">
+            <button class="btn sm" onclick="renderMembersSheet('${m.code}')">수정</button>
+            <button class="btn sm danger" onclick="deleteMember('${m.code}')">삭제</button>
+          </div>
+        </div>
+      `).join("")}
+    </div>
+  `);
+}
+
+document.getElementById("btnMembers").onclick = () => renderMembersSheet();
+
+window.saveMember = function(editCode) {
+  const name = document.getElementById("mName").value.trim();
+  if (!name) { showToast("이름을 입력해 주세요"); return; }
+  const nick = document.getElementById("mNick").value.trim();
+  const gender = document.getElementById("mGender").value;
+  const grade = document.getElementById("mGrade").value.trim();
+  const phone = document.getElementById("mPhone").value.trim();
+
+  if (editCode) {
+    const m = members.find(x => x.code === editCode);
+    if (m) Object.assign(m, { name, nick, gender, grade, phone });
+    const a = attendees.find(x => x.code === editCode);
+    if (a) Object.assign(a, { name, nick, gender, grade });
+  } else {
+    const code = String(Math.floor(100000 + Math.random() * 900000));
+    members.push({ code, name, nick, gender, grade, phone });
+  }
+  persistAll();
+  renderAll();
+  renderMembersSheet();
+  showToast(editCode ? "회원 정보를 수정했어요" : "새 회원을 등록했어요");
+};
+
+window.deleteMember = function(code) {
+  members = members.filter(m => m.code !== code);
+  attendees = attendees.filter(a => a.code !== code);
+  persistAll();
+  renderAll();
+  renderMembersSheet();
+};
+
+/* Live ticker (1s) */
+setInterval(() => {
+  const now = Date.now();
+  courts.forEach((c, idx) => {
+    if (c.status === "playing" && c.startedAt) {
+      const el = document.querySelector(`[data-court-timer="${idx}"]`);
+      const elapsed = now - c.startedAt;
+      if (el) el.textContent = fmtTime(elapsed);
+      if (settings.autoAnnounce && !c.announced && elapsed >= settings.autoMinutes * 60 * 1000) {
+        c.announced = true;
+        persistAll();
+        if (queue.length > 0) broadcastNextMatch(3);
+      }
+    }
+  });
+  document.querySelectorAll("[data-wait-id]").forEach(el => {
+    const p = findPlayer(el.getAttribute("data-wait-id"));
+    if (p) el.textContent = fmtWait(now - p.waitSince);
+  });
+}, 1000);
+
+renderAll();
+</script>
+</body>
+</html>
