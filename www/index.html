@@ -18,6 +18,10 @@
     --team-a-bg: rgb(37 99 235 / .12);
     --team-b: #DC2626;
     --team-b-bg: rgb(220 38 38 / .12);
+    --male: #2563EB;
+    --male-bg: rgb(37 99 235 / .10);
+    --female: #DB2777;
+    --female-bg: rgb(219 39 119 / .10);
     --green: #16A34A;
     --green-bg: rgb(22 163 74 / .12);
     --amber: #D97706;
@@ -39,6 +43,10 @@
       --team-a-bg: rgb(96 165 250 / .18);
       --team-b: #F87171;
       --team-b-bg: rgb(248 113 113 / .18);
+      --male: #60A5FA;
+      --male-bg: rgb(96 165 250 / .16);
+      --female: #F472B6;
+      --female-bg: rgb(244 114 182 / .16);
       --green: #4ADE80;
       --green-bg: rgb(74 222 128 / .16);
       --amber: #FBBF24;
@@ -396,6 +404,31 @@
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
     gap: 8px;
   }
+  .gender-groups {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .gender-group-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13.5px;
+    font-weight: 800;
+    margin-bottom: 6px;
+  }
+  .gender-group-head.male { color: var(--male); }
+  .gender-group-head.female { color: var(--female); }
+  .gender-group-head.other { color: var(--quiet); }
+  .gender-m { color: var(--male); }
+  .gender-f { color: var(--female); }
+  .gender-legend {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+    font-weight: 700;
+  }
   .p-card {
     appearance: none;
     border: 0;
@@ -566,7 +599,7 @@
     <div class="hero-row">
       <div>
         <h2 class="hero-title">모든 코트 공통 자동 음성 안내</h2>
-        <div class="hero-desc">경기 중인 코트가 설정 시간에 도달하면 대기 1번 경기를 5초 간격으로 3회 방송해요.</div>
+        <div class="hero-desc">경기 중인 코트가 설정 시간에 도달하면 대기 1번 경기를 1초 간격으로 3회 방송해요.</div>
       </div>
       <div class="hero-controls">
         <label class="hero-check">
@@ -609,8 +642,11 @@
         <button class="btn sm" id="btnSortDir">오름차순</button>
       </div>
     </div>
-    <div style="font-size:12.5px;color:var(--quiet)">앞의 두 명은 A팀(파랑), 다음 두 명은 B팀(빨강)이에요. 4명을 순서대로 탭하세요.</div>
-    <div class="players-grid" id="playersGrid"></div>
+    <div style="font-size:12.5px;color:var(--quiet);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+      <span>앞의 두 명은 A팀, 다음 두 명은 B팀이에요. 4명을 순서대로 탭하세요.</span>
+      <span class="gender-legend"><span class="gender-m">● 남자</span><span class="gender-f">● 여자</span></span>
+    </div>
+    <div class="gender-groups" id="playersGrid"></div>
     <div class="pick-bar">
       <div class="pick-status">
         <span style="color:var(--team-a)" id="pickAText">A팀 · 0/2명</span>
@@ -694,6 +730,14 @@ function fmtLabel(p) {
     return settings.displayMode === "nick_name" ? `${p.nick} · ${p.name}` : `${p.name} · ${p.nick}`;
   }
   return p.name;
+}
+
+function fmtNameHtml(p) {
+  if (!p) return "";
+  const label = fmtLabel(p);
+  if (p.gender === "남") return `<span class="gender-m">${label}</span>`;
+  if (p.gender === "여") return `<span class="gender-f">${label}</span>`;
+  return `<span>${label}</span>`;
 }
 
 function fmtShortName(p) {
@@ -807,10 +851,11 @@ function stopBroadcast() {
   document.getElementById("btnStopSpeak").disabled = true;
 }
 
-function speakText(text) {
+function speakText(text, onDone) {
   playBeep();
   if (!("speechSynthesis" in window)) {
     showToast("이 기기에서는 음성 안내가 지원되지 않아요");
+    if (onDone) onDone(false);
     return;
   }
   try {
@@ -821,12 +866,23 @@ function speakText(text) {
     const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
     const koVoice = voices.find(v => (v.lang || "").toLowerCase().startsWith("ko"));
     if (koVoice) u.voice = koVoice;
+    let finished = false;
+    const done = (ok) => {
+      if (finished) return;
+      finished = true;
+      if (onDone) onDone(ok);
+    };
+    u.onend = () => done(true);
     u.onerror = () => {
       showToast("음성 출력이 막혔어요. 기기의 음성 안내 설정을 확인해 주세요");
+      done(false);
     };
     window.speechSynthesis.speak(u);
+    const fallback = setTimeout(() => done(true), Math.max(4500, text.length * 220));
+    speakTimers.push(fallback);
   } catch {
     showToast("음성 출력에 실패했어요");
+    if (onDone) onDone(false);
   }
 }
 
@@ -842,20 +898,21 @@ function broadcastNextMatch(times = 3) {
   isSpeaking = true;
   document.getElementById("btnStopSpeak").disabled = false;
 
-  for (let i = 0; i < times; i++) {
-    const t = setTimeout(() => {
-      speakText(text);
-      if (i === times - 1) {
-        const endT = setTimeout(() => {
-          isSpeaking = false;
-          document.getElementById("btnStopSpeak").disabled = true;
-        }, 3500);
-        speakTimers.push(endT);
+  const runStep = (step) => {
+    if (!isSpeaking) return;
+    speakText(text, (ok) => {
+      if (!isSpeaking) return;
+      if (!ok || step >= times - 1) {
+        isSpeaking = false;
+        document.getElementById("btnStopSpeak").disabled = true;
+        return;
       }
-    }, i * 5000);
-    speakTimers.push(t);
-  }
-  showToast("대기 1번 경기 준비 안내를 방송합니다");
+      const gapT = setTimeout(() => runStep(step + 1), 1000);
+      speakTimers.push(gapT);
+    });
+  };
+  runStep(0);
+  showToast("대기 1번 경기 준비 안내를 1초 간격으로 3회 방송합니다");
 }
 
 function renderCourts() {
@@ -868,8 +925,8 @@ function renderCourts() {
 
     let matchHtml = `<div style="color:var(--quiet);font-size:13.5px;text-align:center">배정된 플레이어 없음</div>`;
     if (c.match) {
-      const aNames = c.match.a.map(id => fmtLabel(findPlayer(id)) || "탈퇴").join(" · ");
-      const bNames = c.match.b.map(id => fmtLabel(findPlayer(id)) || "탈퇴").join(" · ");
+      const aNames = c.match.a.map(id => fmtNameHtml(findPlayer(id)) || "탈퇴").join(' <span style="color:var(--quiet)">·</span> ');
+      const bNames = c.match.b.map(id => fmtNameHtml(findPlayer(id)) || "탈퇴").join(' <span style="color:var(--quiet)">·</span> ');
       matchHtml = `
         <div class="team-line"><span class="team-tag a">A</span><span>${aNames}</span></div>
         <div class="team-line"><span class="team-tag b">B</span><span>${bNames}</span></div>
@@ -912,16 +969,16 @@ function renderQueue() {
   }
 
   list.innerHTML = queue.map((q, idx) => {
-    const aNames = q.a.map(id => fmtLabel(findPlayer(id))).join(" · ");
-    const bNames = q.b.map(id => fmtLabel(findPlayer(id))).join(" · ");
+    const aNames = q.a.map(id => fmtNameHtml(findPlayer(id))).join(' <span style="color:var(--quiet)">·</span> ');
+    const bNames = q.b.map(id => fmtNameHtml(findPlayer(id))).join(' <span style="color:var(--quiet)">·</span> ');
     return `
       <div class="queue-item">
         <div class="queue-info">
           <span class="queue-order">대기 ${idx + 1}</span>
           <div class="queue-teams">
-            <span style="color:var(--team-a)">${aNames}</span>
+            <span class="team-tag a">A</span><span>${aNames}</span>
             <span style="color:var(--quiet);font-size:12px">vs</span>
-            <span style="color:var(--team-b)">${bNames}</span>
+            <span class="team-tag b">B</span><span>${bNames}</span>
           </div>
         </div>
         <div class="queue-actions">
@@ -951,26 +1008,41 @@ function renderUnassigned() {
   document.getElementById("statusSub").textContent = `대기 ${queue.length}경기 · 참석 ${attendees.length}명`;
 
   const grid = document.getElementById("playersGrid");
+  const renderCard = (p) => {
+    const selIdx = selectedIds.indexOf(p.id);
+    const cls = selIdx === 0 || selIdx === 1 ? "sel-a" : selIdx === 2 || selIdx === 3 ? "sel-b" : "";
+    const mark = selIdx === 0 || selIdx === 1 ? "A팀" : selIdx === 2 || selIdx === 3 ? "B팀" : "";
+    const role = p.isGuest ? "게스트" : "회원";
+    const grade = p.grade || "-";
+    return `
+      <button class="p-card ${cls}" onclick="togglePick('${p.id}')">
+        <div class="p-top">
+          <span class="p-name">${fmtNameHtml(p)}</span>
+          ${mark ? `<span class="p-team-mark">${mark}</span>` : ""}
+        </div>
+        <div class="p-meta">${role} · ${grade} · ${p.games}G</div>
+        <div class="p-meta" data-wait-id="${p.id}">${fmtWait(now - p.waitSince)}</div>
+      </button>
+    `;
+  };
+
   if (list.length === 0) {
-    grid.innerHTML = `<div style="color:var(--quiet);font-size:13.5px;grid-column:1/-1">모두 코트 또는 대기줄에 배정되어 있어요.</div>`;
+    grid.innerHTML = `<div style="color:var(--quiet);font-size:13.5px">모두 코트 또는 대기줄에 배정되어 있어요.</div>`;
   } else {
-    grid.innerHTML = list.map(p => {
-      const selIdx = selectedIds.indexOf(p.id);
-      const cls = selIdx === 0 || selIdx === 1 ? "sel-a" : selIdx === 2 || selIdx === 3 ? "sel-b" : "";
-      const mark = selIdx === 0 || selIdx === 1 ? "A팀" : selIdx === 2 || selIdx === 3 ? "B팀" : "";
-      const role = p.isGuest ? "게스트" : "회원";
-      const grade = p.grade || "-";
-      return `
-        <button class="p-card ${cls}" onclick="togglePick('${p.id}')">
-          <div class="p-top">
-            <span class="p-name">${fmtLabel(p)}</span>
-            ${mark ? `<span class="p-team-mark">${mark}</span>` : ""}
-          </div>
-          <div class="p-meta">${role} · ${grade} · ${p.games}G</div>
-          <div class="p-meta" data-wait-id="${p.id}">${fmtWait(now - p.waitSince)}</div>
-        </button>
-      `;
-    }).join("");
+    const males = list.filter(p => p.gender === "남");
+    const females = list.filter(p => p.gender === "여");
+    const others = list.filter(p => p.gender !== "남" && p.gender !== "여");
+    const sections = [];
+    if (males.length > 0) {
+      sections.push(`<div><div class="gender-group-head male">남자 <span class="count-pill">${males.length}명</span></div><div class="players-grid">${males.map(renderCard).join("")}</div></div>`);
+    }
+    if (females.length > 0) {
+      sections.push(`<div><div class="gender-group-head female">여자 <span class="count-pill">${females.length}명</span></div><div class="players-grid">${females.map(renderCard).join("")}</div></div>`);
+    }
+    if (others.length > 0) {
+      sections.push(`<div><div class="gender-group-head other">기타 <span class="count-pill">${others.length}명</span></div><div class="players-grid">${others.map(renderCard).join("")}</div></div>`);
+    }
+    grid.innerHTML = sections.join("");
   }
 
   const aCnt = Math.min(2, selectedIds.length);
@@ -1184,7 +1256,7 @@ function renderAttendeesSheet(noticeMsg = "") {
         return `
         <div class="list-row">
           <div>
-            <div style="font-weight:700">${fmtLabel(a)}</div>
+            <div style="font-weight:700">${fmtNameHtml(a)}</div>
             <div style="font-size:12px;color:var(--quiet)">${a.isGuest ? "게스트" : "회원"} · ${a.gender || "-"} · ${a.grade || "-"}${isBusy ? " · 코트/대기 배정됨" : ""}</div>
           </div>
           <button type="button" class="btn sm ${isBusy ? '' : 'danger'}" data-action="remove-att" data-id="${a.id}">${isBusy ? "경기·대기 중" : "참석 취소"}</button>
@@ -1192,7 +1264,7 @@ function renderAttendeesSheet(noticeMsg = "") {
       `;}).join("")}
       <div style="font-size:14px;font-weight:700;margin-top:6px">미참석 회원 (${nonAtt.length}명)</div>
       <div class="chips-wrap">
-        ${nonAtt.map(m => `<button type="button" class="btn sm" data-action="add-member" data-code="${m.code}">${fmtLabel(m)} +</button>`).join("")}
+        ${nonAtt.map(m => `<button type="button" class="btn sm" data-action="add-member" data-code="${m.code}">${fmtNameHtml(m)} +</button>`).join("")}
       </div>
     </div>
   `);
