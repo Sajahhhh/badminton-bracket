@@ -1334,17 +1334,15 @@ function autoAssignCourts() {
   if (changed) {
     persistAll();
     if (newlyReady.length > 0) {
-      const autoT = setTimeout(() => {
-        const parts = newlyReady.map(c => {
-          const aNames = c.match ? c.match.a.map(id => fmtShortName(findPlayer(id))).filter(Boolean).join(", ") : "";
-          const bNames = c.match ? c.match.b.map(id => fmtShortName(findPlayer(id))).filter(Boolean).join(", ") : "";
-          return `${c.num}번 코트, ${aNames}, 대 ${bNames}`;
-        });
-        const text = `${parts.join(". ")}. 경기 시작하세요.`;
-        const nums = newlyReady.map(c => c.num + "번").join(", ");
-        broadcastSequence(text, 3, `${nums} 입장 대기 · 경기 시작 안내 방송 중`);
-      }, 250);
-      speakTimers.push(autoT);
+      newlyReady.sort((a, b) => a.num - b.num);
+      newlyReady.forEach(c => {
+        if (!c.match) return;
+        const aNames = c.match.a.map(id => fmtShortName(findPlayer(id))).filter(Boolean).join(", ");
+        const bNames = c.match.b.map(id => fmtShortName(findPlayer(id))).filter(Boolean).join(", ");
+        enqueueSpeech(c.num, `${c.num}번 코트, ${aNames}, 대 ${bNames}, 경기 시작하세요.`, 3);
+      });
+      const nums = newlyReady.map(c => c.num + "번").join(", ");
+      showToast(`${nums} 순서대로 3회씩(1초 간격) 경기 시작 안내해요`);
     }
   }
 }
@@ -1404,14 +1402,108 @@ function playBeep() {
   } catch (e) {}
 }
 
-function stopBroadcast() {
+let speechQueue = [];
+let currentSpeechItem = null;
+let speechToken = 0;
+
+function clearSpeakTimers() {
   speakTimers.forEach(t => clearTimeout(t));
   speakTimers = [];
+}
+
+function stopBroadcast() {
+  speechToken += 1;
+  speechQueue = [];
+  currentSpeechItem = null;
+  clearSpeakTimers();
   isSpeaking = false;
   if ("speechSynthesis" in window) {
     try { window.speechSynthesis.cancel(); } catch (e) {}
   }
-  document.getElementById("btnStopSpeak").disabled = true;
+  const btn = document.getElementById("btnStopSpeak");
+  if (btn) btn.disabled = true;
+}
+
+function cancelCourtBroadcast(courtNum) {
+  speechQueue = speechQueue.filter(item => item.courtNum !== courtNum);
+  if (currentSpeechItem && currentSpeechItem.courtNum === courtNum) {
+    speechToken += 1;
+    clearSpeakTimers();
+    currentSpeechItem = null;
+    if ("speechSynthesis" in window) {
+      try { window.speechSynthesis.cancel(); } catch (e) {}
+    }
+    if (speechQueue.length > 0) {
+      const nextT = setTimeout(processSpeechQueue, 300);
+      speakTimers.push(nextT);
+    } else {
+      isSpeaking = false;
+      const btn = document.getElementById("btnStopSpeak");
+      if (btn) btn.disabled = true;
+    }
+  } else if (!currentSpeechItem && speechQueue.length === 0) {
+    isSpeaking = false;
+    const btn = document.getElementById("btnStopSpeak");
+    if (btn) btn.disabled = true;
+  }
+}
+
+function enqueueSpeech(courtNum, text, times = 3) {
+  // Replace existing queued item for the same court so we don't duplicate
+  if (courtNum > 0) {
+    speechQueue = speechQueue.filter(item => item.courtNum !== courtNum);
+    if (currentSpeechItem && currentSpeechItem.courtNum === courtNum) {
+      return;
+    }
+  }
+  speechQueue.push({ courtNum: courtNum, text: text, remaining: times });
+  // Keep court items ordered nicely if not currently playing
+  if (!isSpeaking) {
+    processSpeechQueue();
+  } else {
+    const btn = document.getElementById("btnStopSpeak");
+    if (btn) btn.disabled = false;
+  }
+}
+
+function processSpeechQueue() {
+  if (currentSpeechItem) return;
+  if (speechQueue.length === 0) {
+    isSpeaking = false;
+    const btn = document.getElementById("btnStopSpeak");
+    if (btn) btn.disabled = true;
+    return;
+  }
+  const item = speechQueue[0];
+  currentSpeechItem = item;
+  isSpeaking = true;
+  const btn = document.getElementById("btnStopSpeak");
+  if (btn) btn.disabled = false;
+  const myToken = ++speechToken;
+
+  speakText(item.text, (ok) => {
+    if (myToken !== speechToken) return;
+    currentSpeechItem = null;
+    if (!ok) {
+      // Skip failing utterance safely to next item
+      speechQueue.shift();
+      const errT = setTimeout(processSpeechQueue, 1000);
+      speakTimers.push(errT);
+      return;
+    }
+    item.remaining -= 1;
+    if (item.remaining <= 0) {
+      speechQueue.shift();
+    }
+    if (speechQueue.length === 0) {
+      isSpeaking = false;
+      const b = document.getElementById("btnStopSpeak");
+      if (b) b.disabled = true;
+      return;
+    }
+    const gapT = setTimeout(processSpeechQueue, 1000);
+    speakTimers.push(gapT);
+  });
 }
 
 function speakText(text, onDone) {
@@ -1451,23 +1543,7 @@ function speakText(text, onDone) {
 
 function broadcastSequence(text, times = 3, toastMsg = "") {
   stopBroadcast();
-  isSpeaking = true;
-  document.getElementById("btnStopSpeak").disabled = false;
-
-  const runStep = (step) => {
-    if (!isSpeaking) return;
-    speakText(text, (ok) => {
-      if (!isSpeaking) return;
-      if (!ok || step >= times - 1) {
-        isSpeaking = false;
-        document.getElementById("btnStopSpeak").disabled = true;
-        return;
-      }
-      const gapT = setTimeout(() => runStep(step + 1), 1000);
-      speakTimers.push(gapT);
-    });
-  };
-  runStep(0);
+  enqueueSpeech(0, text, times);
   if (toastMsg) showToast(toastMsg);
 }
 
@@ -1479,7 +1555,8 @@ function broadcastNextMatch(times = 3) {
   const q = queue[0];
   const names = [...q.a, ...q.b].map(id => fmtShortName(findPlayer(id))).filter(Boolean);
   const text = `다음 경기 준비하세요. ${names.join(", ")} 님, 곧 입장해 주세요.`;
-  broadcastSequence(text, times, "대기 1번 경기 준비 안내를 1초 간격으로 3회 방송합니다");
+  enqueueSpeech(0, text, times);
+  showToast("대기 1번 경기 준비 안내를 1초 간격으로 3회 방송합니다");
 }
 
 window.broadcastCourtStart = function(idx, times = 3) {
@@ -1490,25 +1567,24 @@ window.broadcastCourtStart = function(idx, times = 3) {
   }
   const aNames = c.match.a.map(id => fmtShortName(findPlayer(id))).filter(Boolean).join(", ");
   const bNames = c.match.b.map(id => fmtShortName(findPlayer(id))).filter(Boolean).join(", ");
-  const text = `${c.num}번 코트, ${aNames}, 대 ${bNames}, 경기 시작하세요.`;
-  broadcastSequence(text, times, `${c.num}번 코트 경기 시작을 1초 간격으로 ${times}회 방송합니다`);
+  enqueueSpeech(c.num, `${c.num}번 코트, ${aNames}, 대 ${bNames}, 경기 시작하세요.`, times);
+  showToast(`${c.num}번 코트 경기 시작을 1초 간격으로 ${times}회 방송합니다`);
 };
 
 window.broadcastReadyCourtsStart = function(times = 3) {
-  const readyCourts = courts.filter(c => c.match && c.status === "ready");
-  const targets = readyCourts.length > 0 ? readyCourts : courts.filter(c => c.match);
+  const readyCourts = courts.filter(c => c.match && c.status === "ready").sort((a, b) => a.num - b.num);
+  const targets = readyCourts.length > 0 ? readyCourts : courts.filter(c => c.match).sort((a, b) => a.num - b.num);
   if (targets.length === 0) {
     showToast("배정된 경기가 없어요");
     return;
   }
-  const parts = targets.map(c => {
+  targets.forEach(c => {
     const aNames = c.match.a.map(id => fmtShortName(findPlayer(id))).filter(Boolean).join(", ");
     const bNames = c.match.b.map(id => fmtShortName(findPlayer(id))).filter(Boolean).join(", ");
-    return `${c.num}번 코트, ${aNames}, 대 ${bNames}`;
+    enqueueSpeech(c.num, `${c.num}번 코트, ${aNames}, 대 ${bNames}, 경기 시작하세요.`, times);
   });
-  const text = `${parts.join(". ")}. 경기 시작하세요.`;
   const nums = targets.map(c => c.num + "번").join(", ");
-  broadcastSequence(text, times, `${nums} 경기 시작을 1초 간격으로 ${times}회 방송합니다`);
+  showToast(`${nums} 순서대로 3회씩(1초 간격) 방송합니다`);
 };
 
 function renderCourts() {
@@ -1845,13 +1921,14 @@ window.togglePick = function(id) {
 window.startCourt = function(idx) {
   const c = courts[idx];
   if (!c.match) return;
-  stopBroadcast();
+  const hadQueue = speechQueue.length > 1 || (currentSpeechItem && currentSpeechItem.courtNum !== c.num);
+  cancelCourtBroadcast(c.num);
   c.status = "playing";
   c.startedAt = Date.now();
   c.announced = false;
   persistAll();
   renderAll();
-  showToast(`${c.num}번 코트 경기 시작 · 안내 방송을 중단했어요`);
+  showToast(hadQueue ? `${c.num}번 코트 시작 · 다른 코트 방송은 계속 진행해요` : `${c.num}번 코트 경기 시작 · 해당 방송을 중단했어요`);
 };
 
 function snapshotPlayer(id) {
@@ -2751,7 +2828,7 @@ function renderStatsSheet() {
   const topWin = data.ranking.length > 0 ? data.ranking[0].wins + "승" : "-";
   const hasAnyScore = data.ranking.some(s => s.scoredGames > 0);
 
-  let rankHtml = `<div style="color:var(--quiet);font-size:13.5px;padding:12px 4px;text-align:center">이 기간에 기록된 경기가 아직 없어요.<br>코트에서 <b>경기 종료</b>를 눌러 승패나 점수를 저장해 보세요!</div>`;
+  let rankHtml = `<div style="color:var(--quiet);font-size:13.5px;padding:12px 4px;text-align:center;line-height:1.5">이 기간에 저장된 경기 결과가 0건이에요.<br>코트에서 <b>경기 종료</b> 후 맨 아래 <b>A승 / 무 / B승</b>을 눌러 저장하면 등수가 바로 올라와요!<br><span style="font-size:12px">(이전 기록은 <b>일주</b> · <b>한달</b> 탭을 눌러 보세요)</span></div>`;
   if (data.ranking.length > 0) {
     rankHtml = `
       <div class="rank-table-wrap">
@@ -2825,13 +2902,20 @@ function renderStatsSheet() {
   if (meetings.length > 0) {
     mtgHtml = `
       <div style="font-size:14px;font-weight:700;margin-top:8px">지난 모임 기록 (${meetings.length}회)</div>
-      ${meetings.slice(0, 10).map(mtg => {
+      ${meetings.slice(0, 30).map(mtg => {
         const namesStr = (mtg.participants || []).map(p => p.name).join(", ");
+        const isConfirmMtg = confirmDeleteMeetingId === mtg.id;
         return `
           <div class="match-log-item">
             <div class="match-log-top">
-              <span style="font-weight:800;color:var(--text)">📅 ${mtg.date}</span>
-              <span>참석 ${mtg.attendeeCount}명 · ${mtg.matchCount}경기</span>
+              <span style="font-weight:800;color:var(--text)">📅 ${mtg.date} · ${mtg.attendeeCount}명 · ${(mtg.results || []).length}경기</span>
+              <div style="display:flex;gap:6px;align-items:center">
+                <button type="button" class="btn sm primary" onclick="openMeetingDetail('${mtg.id}')">상세 보기</button>
+                ${isConfirmMtg
+                  ? `<button type="button" class="btn sm danger" onclick="deleteMeetingConfirm('${mtg.id}')">확인 삭제</button><button type="button" class="btn sm" onclick="askDeleteMeeting('${mtg.id}')">취소</button>`
+                  : `<button type="button" class="btn sm danger" onclick="askDeleteMeeting('${mtg.id}')">삭제</button>`
+                }
+              </div>
             </div>
             <div style="font-size:12.5px;color:var(--quiet);line-height:1.45">${namesStr || "기록된 참석자 없음"}</div>
           </div>
@@ -2869,6 +2953,99 @@ function renderStatsSheet() {
 }
 
 document.getElementById("btnStats").onclick = () => renderStatsSheet();
+
+let confirmDeleteMeetingId = null;
+let confirmDeleteMtgMatchId = null;
+
+window.askDeleteMeeting = function(id) {
+  confirmDeleteMeetingId = (confirmDeleteMeetingId === id) ? null : id;
+  renderStatsSheet();
+};
+
+window.deleteMeetingConfirm = function(id) {
+  meetings = meetings.filter(m => m.id !== id);
+  confirmDeleteMeetingId = null;
+  confirmDeleteMtgMatchId = null;
+  persistAll();
+  renderStatsSheet();
+  showToast("지난 모임 기록을 삭제했어요");
+};
+
+window.askDeleteMtgMatch = function(mtgId, matchId) {
+  confirmDeleteMtgMatchId = (confirmDeleteMtgMatchId === matchId) ? null : matchId;
+  openMeetingDetail(mtgId);
+};
+
+window.deleteMtgMatchConfirm = function(mtgId, matchId) {
+  const mtg = meetings.find(m => m.id === mtgId);
+  if (mtg && Array.isArray(mtg.results)) {
+    mtg.results = mtg.results.filter(r => r.id !== matchId);
+    mtg.matchCount = mtg.results.length;
+  }
+  results = results.filter(r => r.id !== matchId);
+  confirmDeleteMtgMatchId = null;
+  persistAll();
+  openMeetingDetail(mtgId);
+  showToast("지난 경기 기록을 삭제했어요");
+};
+
+window.openMeetingDetail = function(id) {
+  const mtg = meetings.find(m => m.id === id);
+  if (!mtg) { renderStatsSheet(); return; }
+  const startStr = mtg.startedAt ? fmtDateShort(mtg.startedAt) : mtg.date;
+  const endStr = mtg.endedAt ? fmtDateShort(mtg.endedAt) : "";
+  const mtgMatches = Array.isArray(mtg.results) ? mtg.results : [];
+  const pHtml = (mtg.participants || []).length > 0
+    ? (mtg.participants || []).map(p => {
+        const cls = p.gender === "남" ? "gender-m" : p.gender === "여" ? "gender-f" : "";
+        return `<span class="count-pill" style="font-size:12.5px"><span class="${cls}">${p.name}</span>${p.games ? " · " + p.games + "G" : ""}</span>`;
+      }).join("")
+    : `<div style="font-size:13px;color:var(--quiet)">기록된 참석자가 없어요.</div>`;
+  const mHtml = mtgMatches.length > 0
+    ? mtgMatches.map(r => {
+        const aHtml = (r.teamA || []).map(fmtPlayerSimpleHtml).join("·");
+        const bHtml = (r.teamB || []).map(fmtPlayerSimpleHtml).join("·");
+        const scoreStr = (typeof r.scoreA === "number" && typeof r.scoreB === "number") ? `${r.scoreA} : ${r.scoreB}` : "";
+        const badgeCls = r.winner === "A" ? "a" : r.winner === "B" ? "b" : "d";
+        const badgeText = r.winner === "A" ? "A팀 승" : r.winner === "B" ? "B팀 승" : "무승부";
+        const isConfirm = confirmDeleteMtgMatchId === r.id;
+        return `
+          <div class="match-log-item">
+            <div class="match-log-top">
+              <span>${fmtDateShort(r.ts)} · ${r.court}번 코트</span>
+              <div style="display:flex;gap:6px;align-items:center">
+                <span class="res-badge ${badgeCls}">${badgeText}${scoreStr ? " · " + scoreStr : ""}</span>
+                ${isConfirm
+                  ? `<button type="button" class="btn sm danger" onclick="deleteMtgMatchConfirm('${mtg.id}', '${r.id}')">확인 삭제</button><button type="button" class="btn sm" onclick="askDeleteMtgMatch('${mtg.id}', '${r.id}')">취소</button>`
+                  : `<button type="button" class="btn sm danger" onclick="askDeleteMtgMatch('${mtg.id}', '${r.id}')">삭제</button>`
+                }
+              </div>
+            </div>
+            <div class="match-log-main">
+              <span><span class="team-tag a">A</span> ${aHtml} <span style="color:var(--quiet);font-size:12px">vs</span> <span class="team-tag b">B</span> ${bHtml}</span>
+            </div>
+          </div>
+        `;
+      }).join("")
+    : `<div style="font-size:13px;color:var(--quiet);padding:8px 0">이 모임에 저장된 경기 기록이 없어요.</div>`;
+
+  openSheet(`
+    <div class="sheet-head">
+      <h2 class="sheet-title">📅 ${mtg.date} 모임 기록</h2>
+      <div style="display:flex;gap:6px">
+        <button type="button" class="btn sm danger" onclick="deleteMeetingConfirm('${mtg.id}')">모임 삭제</button>
+        <button type="button" class="btn sm" onclick="renderStatsSheet()">뒤로</button>
+      </div>
+    </div>
+    <div class="sheet-body">
+      <div style="font-size:12.5px;color:var(--quiet)">${startStr}${endStr ? " ~ " + endStr : ""} · 참석 ${mtg.attendeeCount}명 · ${mtgMatches.length}경기</div>
+      <div style="font-size:14px;font-weight:700">참석자</div>
+      <div class="chips-wrap">${pHtml}</div>
+      <div style="font-size:14px;font-weight:700;margin-top:6px">경기 기록 (${mtgMatches.length}경기)</div>
+      ${mHtml}
+    </div>
+  `);
+};
 
 /* Edit Saved Match Result */
 let editResultDraft = null;
