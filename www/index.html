@@ -880,14 +880,104 @@
     border: 1px solid var(--line);
     background: var(--card);
     color: var(--text);
-    border-radius: 8px;
-    min-height: 36px;
-    padding: 0 10px;
+    border-radius: 10px;
+    min-height: 40px;
+    min-width: 58px;
+    padding: 0 13px;
     font: inherit;
-    font-size: 12.5px;
+    font-size: 13px;
     font-weight: 800;
     cursor: pointer;
     white-space: nowrap;
+  }
+  .inline-score-btn {
+    appearance: none;
+    min-width: 48px;
+    min-height: 40px;
+    padding: 0 8px;
+    text-align: center;
+    font-size: 14.5px;
+    font-weight: 800;
+    border-radius: 10px;
+    border: 1.5px solid var(--line);
+    background: var(--card);
+    color: var(--text);
+    font-family: inherit;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .inline-score-btn.filled {
+    border-color: var(--team-a);
+    background: var(--team-a-bg);
+    color: var(--team-a);
+  }
+  .score-grid-030 {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .score-cell-btn {
+    appearance: none;
+    border: 1px solid var(--line);
+    background: var(--fill);
+    color: var(--text);
+    border-radius: 12px;
+    min-height: 46px;
+    font: inherit;
+    font-size: 16px;
+    font-weight: 800;
+    cursor: pointer;
+    font-variant-numeric: tabular-nums;
+  }
+  .score-cell-btn.active {
+    background: var(--team-a);
+    color: #fff;
+    border-color: var(--team-a);
+  }
+  .score-cell-btn:active { transform: scale(.95); }
+  .auto-mode-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .auto-mode-btn {
+    appearance: none;
+    border: 1.5px solid var(--line);
+    background: var(--fill);
+    color: var(--text);
+    border-radius: 14px;
+    padding: 12px;
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-height: 76px;
+  }
+  .auto-mode-btn:active { transform: scale(.97); }
+  .auto-mode-title {
+    font-size: 14px;
+    font-weight: 800;
+  }
+  .auto-mode-desc {
+    font-size: 11.5px;
+    color: var(--quiet);
+    line-height: 1.35;
+  }
+  .edit-team-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .edit-team-card {
+    background: var(--fill);
+    border-radius: 12px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
   }
   .p-win-btn.a {
     color: var(--team-a);
@@ -1042,6 +1132,7 @@
     <div class="sec-head">
       <h2 class="sec-title">조 편성 전 <span class="count-pill" id="unassignedCount">0명</span></h2>
       <div class="sort-row" style="flex-wrap:wrap">
+        <button class="btn primary sm" id="btnAutoPick">🤖 자동편성</button>
         <button class="btn primary sm" id="btnCheckIn">입장</button>
         <button class="btn danger sm" id="btnExitMode">퇴장</button>
         <select class="sel" id="selSort" aria-label="정렬 기준">
@@ -1226,6 +1317,7 @@ function findPlayer(id) {
 }
 
 function autoAssignCourts() {
+  const newlyReady = [];
   let changed = false;
   for (const c of courts) {
     if (!c.match && queue.length > 0) {
@@ -1234,10 +1326,25 @@ function autoAssignCourts() {
       c.status = "ready";
       c.startedAt = null;
       c.announced = false;
+      newlyReady.push(c);
       changed = true;
     }
   }
-  if (changed) persistAll();
+  if (changed) {
+    persistAll();
+    if (newlyReady.length > 0) {
+      setTimeout(() => {
+        const parts = newlyReady.map(c => {
+          const aNames = c.match.a.map(id => fmtShortName(findPlayer(id))).filter(Boolean).join(", ");
+          const bNames = c.match.b.map(id => fmtShortName(findPlayer(id))).filter(Boolean).join(", ");
+          return `${c.num}번 코트, ${aNames}, 대 ${bNames}`;
+        });
+        const text = `${parts.join(". ")}. 경기 시작하세요.`;
+        const nums = newlyReady.map(c => c.num + "번").join(", ");
+        broadcastSequence(text, 3, `${nums} 입장 대기 · 경기 시작 안내 방송 중`);
+      }, 250);
+    }
+  }
 }
 
 let beepUrl = null;
@@ -1577,15 +1684,15 @@ function renderPendingResults() {
     const bNames = (pr.teamB || []).map(fmtPlayerSimpleHtml).join("·");
     const d = new Date(pr.ts);
     const timeStr = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
-    const sA = (pr.draftA !== undefined && pr.draftA !== null) ? pr.draftA : "";
-    const sB = (pr.draftB !== undefined && pr.draftB !== null) ? pr.draftB : "";
+    const sA = (pr.draftA !== undefined && pr.draftA !== null && pr.draftA !== "") ? String(pr.draftA) : "";
+    const sB = (pr.draftB !== undefined && pr.draftB !== null && pr.draftB !== "") ? String(pr.draftB) : "";
     return `
       <div class="pending-row">
         <span class="pending-meta">${pr.court}C · ${timeStr}</span>
         <span class="pending-team"><span class="team-tag a">A</span> ${aNames}</span>
-        <input type="number" inputmode="numeric" min="0" max="99" class="inline-score" placeholder="A" value="${sA}" oninput="onPendingScoreInput(${idx}, 'A', this.value)" aria-label="A팀 점수">
+        <button type="button" class="inline-score-btn ${sA !== '' ? 'filled' : ''}" onclick="openPendingScorePicker(${idx}, 'A')">${sA !== '' ? sA : 'A'}</button>
         <span style="color:var(--quiet);font-size:12px;font-weight:700;flex-shrink:0">:</span>
-        <input type="number" inputmode="numeric" min="0" max="99" class="inline-score" placeholder="B" value="${sB}" oninput="onPendingScoreInput(${idx}, 'B', this.value)" aria-label="B팀 점수">
+        <button type="button" class="inline-score-btn ${sB !== '' ? 'filled' : ''}" onclick="openPendingScorePicker(${idx}, 'B')">${sB !== '' ? sB : 'B'}</button>
         <span class="pending-team"><span class="team-tag b">B</span> ${bNames}</span>
         <div class="pending-actions">
           <button type="button" class="p-win-btn a" onclick="commitPendingResult(${idx}, 'A')">A승</button>
@@ -1604,6 +1711,55 @@ window.onPendingScoreInput = function(idx, side, val) {
   if (side === "A") pr.draftA = val;
   else pr.draftB = val;
   saveJSON("tb_pending_results", pendingResults);
+};
+
+let scorePickerCtx = null;
+window.openScorePicker = function(title, currentVal, onSelect) {
+  scorePickerCtx = { onSelect: onSelect };
+  const nums = [];
+  for (let i = 0; i <= 30; i++) {
+    const active = (currentVal !== "" && currentVal !== null && currentVal !== undefined && Number(currentVal) === i) ? "active" : "";
+    nums.push(`<button type="button" class="score-cell-btn ${active}" onclick="pickScoreValue(${i})">${i}</button>`);
+  }
+  openSheet(`
+    <div class="sheet-head">
+      <h2 class="sheet-title">${title}</h2>
+      <div style="display:flex;gap:6px">
+        <button type="button" class="btn sm" onclick="pickScoreValue('')">지우기</button>
+        <button type="button" class="btn sm" onclick="closeScorePicker()">닫기</button>
+      </div>
+    </div>
+    <div class="sheet-body">
+      <div class="score-grid-030">${nums.join("")}</div>
+    </div>
+  `);
+};
+
+window.pickScoreValue = function(val) {
+  const ctx = scorePickerCtx;
+  scorePickerCtx = null;
+  if (ctx && ctx.onSelect) ctx.onSelect(val === "" ? "" : Number(val));
+};
+
+window.closeScorePicker = function() {
+  const ctx = scorePickerCtx;
+  scorePickerCtx = null;
+  if (ctx && ctx.onCancel) ctx.onCancel();
+  else closeSheet();
+};
+
+window.openPendingScorePicker = function(idx, side) {
+  const pr = pendingResults[idx];
+  if (!pr) return;
+  const cur = side === "A" ? pr.draftA : pr.draftB;
+  const label = side === "A" ? `${pr.court}번 코트 · A팀 점수` : `${pr.court}번 코트 · B팀 점수`;
+  openScorePicker(label, cur, function(val) {
+    if (side === "A") pr.draftA = val === "" ? "" : String(val);
+    else pr.draftB = val === "" ? "" : String(val);
+    saveJSON("tb_pending_results", pendingResults);
+    closeSheet();
+    renderPendingResults();
+  });
 };
 
 window.commitPendingResult = function(idx, winner) {
@@ -1687,12 +1843,13 @@ window.togglePick = function(id) {
 window.startCourt = function(idx) {
   const c = courts[idx];
   if (!c.match) return;
+  stopBroadcast();
   c.status = "playing";
   c.startedAt = Date.now();
   c.announced = false;
   persistAll();
   renderAll();
-  broadcastCourtStart(idx, 3);
+  showToast(`${c.num}번 코트 경기 시작 · 안내 방송을 중단했어요`);
 };
 
 function snapshotPlayer(id) {
@@ -1886,6 +2043,204 @@ document.getElementById("btnCheckIn").onclick = () => {
   isExitMode = false;
   renderUnassigned();
   renderAttendeesSheet();
+};
+document.getElementById("btnAutoPick").onclick = () => {
+  isExitMode = false;
+  renderUnassigned();
+  openAutoPickSheet();
+};
+
+function getPlayerRating(p) {
+  const k = playerKey(p);
+  let wins = 0, losses = 0, diff = 0;
+  results.forEach(r => {
+    const hasScore = (typeof r.scoreA === "number" && typeof r.scoreB === "number");
+    const inA = (r.teamA || []).some(x => playerKey(x) === k);
+    const inB = (r.teamB || []).some(x => playerKey(x) === k);
+    if (inA) {
+      if (r.winner === "A") wins += 1;
+      else if (r.winner === "B") losses += 1;
+      if (hasScore) diff += (r.scoreA - r.scoreB);
+    } else if (inB) {
+      if (r.winner === "B") wins += 1;
+      else if (r.winner === "A") losses += 1;
+      if (hasScore) diff += (r.scoreB - r.scoreA);
+    }
+  });
+  const total = wins + losses;
+  const winRate = total > 0 ? (wins / total) : 0.5;
+  const smoothed = (wins + 1.5) / (total + 3.0);
+  return smoothed * 100 + Math.max(-20, Math.min(20, diff * 0.5));
+}
+
+function getPairHistoryCounts() {
+  const counts = {};
+  const todayStart = getPeriodStart("day");
+  results.forEach(r => {
+    if (!r || r.ts < todayStart) return;
+    const all = [...(r.teamA || []), ...(r.teamB || [])].map(playerKey);
+    for (let i = 0; i < all.length; i++) {
+      for (let j = i + 1; j < all.length; j++) {
+        const a = all[i], b = all[j];
+        const key = a < b ? `${a}|${b}` : `${b}|${a}`;
+        counts[key] = (counts[key] || 0) + 1;
+      }
+    }
+  });
+  return counts;
+}
+
+function bestBalancedSplit(four) {
+  const splits = [
+    [[0, 1], [2, 3]],
+    [[0, 2], [1, 3]],
+    [[0, 3], [1, 2]]
+  ];
+  let best = splits[0];
+  let bestDiff = Infinity;
+  const r = four.map(getPlayerRating);
+  splits.forEach(sp => {
+    const sumA = r[sp[0][0]] + r[sp[0][1]];
+    const sumB = r[sp[1][0]] + r[sp[1][1]];
+    const d = Math.abs(sumA - sumB);
+    if (d < bestDiff) {
+      bestDiff = d;
+      best = sp;
+    }
+  });
+  return [four[best[0][0]], four[best[0][1]], four[best[1][0]], four[best[1][1]]];
+}
+
+function openAutoPickSheet() {
+  const busy = getBusyIds();
+  const avail = attendees.filter(a => !busy.has(a.id));
+  if (avail.length < 4) {
+    showToast(`자동편성은 대기 인원이 4명 이상 필요해요 (현재 ${avail.length}명)`);
+    return;
+  }
+  openSheet(`
+    <div class="sheet-head">
+      <h2 class="sheet-title">🤖 자동편성 방식 선택</h2>
+      <button type="button" class="btn sm" onclick="closeSheet()">닫기</button>
+    </div>
+    <div class="sheet-body">
+      <div style="font-size:13px;color:var(--quiet)">방식을 고르면 <b>4명만 먼저 선택</b>해 둬요. 눈으로 확인하신 뒤 <b>대기줄에 추가</b>를 누르세요! (대기 ${avail.length}명)</div>
+      <div class="auto-mode-grid">
+        <button type="button" class="auto-mode-btn" onclick="applyAutoPick('balance')">
+          <div class="auto-mode-title">⚖️ 밸런스 50:50</div>
+          <div class="auto-mode-desc">승률·득실 점수로 양 팀 전력이 가장 비슷하게 편성</div>
+        </button>
+        <button type="button" class="auto-mode-btn" onclick="applyAutoPick('wait_balance')">
+          <div class="auto-mode-title">⏳ 오래 쉰 순 + 밸런스</div>
+          <div class="auto-mode-desc">대기 긴 4명 선정 후 승률 비슷하게 팀 나누기</div>
+        </button>
+        <button type="button" class="auto-mode-btn" onclick="applyAutoPick('few_games')">
+          <div class="auto-mode-title">🎮 게임 수 적은 순</div>
+          <div class="auto-mode-desc">오늘 G가 적은 4명 우선 투입 + 밸런스 분할</div>
+        </button>
+        <button type="button" class="auto-mode-btn" onclick="applyAutoPick('similar_rank')">
+          <div class="auto-mode-title">🔥 비슷한 실력끼리</div>
+          <div class="auto-mode-desc">승률·점수가 비슷한 4명끼리 팽팽한 경기</div>
+        </button>
+        <button type="button" class="auto-mode-btn" onclick="applyAutoPick('fresh_mix')">
+          <div class="auto-mode-title">🤝 안 만나본 조합</div>
+          <div class="auto-mode-desc">오늘 같이 친 횟수가 가장 적은 4명 조합</div>
+        </button>
+        <button type="button" class="auto-mode-btn" onclick="applyAutoPick('gender_match')">
+          <div class="auto-mode-title">👫 성별 맞춤</div>
+          <div class="auto-mode-desc">혼복(남+여) 우선, 안 되면 남복·여복 맞추기</div>
+        </button>
+      </div>
+    </div>
+  `);
+}
+
+window.applyAutoPick = function(mode) {
+  const busy = getBusyIds();
+  const avail = attendees.filter(a => !busy.has(a.id));
+  if (avail.length < 4) {
+    showToast("대기 인원이 4명 미만이에요");
+    closeSheet();
+    return;
+  }
+  let chosen = [];
+  let label = "";
+
+  if (mode === "wait_balance") {
+    const sorted = [...avail].sort((a, b) => a.waitSince - b.waitSince);
+    chosen = bestBalancedSplit(sorted.slice(0, 4));
+    label = "오래 쉰 순 + 밸런스";
+  } else if (mode === "few_games") {
+    const sorted = [...avail].sort((a, b) => (a.games - b.games) || (a.waitSince - b.waitSince));
+    chosen = bestBalancedSplit(sorted.slice(0, 4));
+    label = "게임 수 적은 순";
+  } else if (mode === "similar_rank") {
+    const sorted = [...avail].sort((a, b) => getPlayerRating(b) - getPlayerRating(a));
+    const maxStart = Math.max(0, sorted.length - 4);
+    const startIdx = Math.floor(Math.random() * (maxStart + 1));
+    chosen = bestBalancedSplit(sorted.slice(startIdx, startIdx + 4));
+    label = "비슷한 실력끼리";
+  } else if (mode === "gender_match") {
+    const males = avail.filter(p => p.gender === "남").sort((a, b) => a.waitSince - b.waitSince);
+    const females = avail.filter(p => p.gender === "여").sort((a, b) => a.waitSince - b.waitSince);
+    if (males.length >= 2 && females.length >= 2) {
+      chosen = [males[0], females[0], males[1], females[1]];
+      label = "혼복(남+여 vs 남+여)";
+    } else if (males.length >= 4) {
+      chosen = bestBalancedSplit(males.slice(0, 4));
+      label = "남복";
+    } else if (females.length >= 4) {
+      chosen = bestBalancedSplit(females.slice(0, 4));
+      label = "여복";
+    } else {
+      const sorted = [...avail].sort((a, b) => a.waitSince - b.waitSince);
+      chosen = bestBalancedSplit(sorted.slice(0, 4));
+      label = "성별 혼합 + 밸런스";
+    }
+  } else if (mode === "fresh_mix") {
+    const pairCounts = getPairHistoryCounts();
+    let bestFour = avail.slice(0, 4);
+    let bestScore = Infinity;
+    for (let trial = 0; trial < 40; trial++) {
+      const pool = [...avail].sort(() => Math.random() - 0.5).slice(0, 4);
+      let s = 0;
+      const keys = pool.map(playerKey);
+      for (let i = 0; i < 4; i++) {
+        for (let j = i + 1; j < 4; j++) {
+          const k = keys[i] < keys[j] ? `${keys[i]}|${keys[j]}` : `${keys[j]}|${keys[i]}`;
+          s += (pairCounts[k] || 0);
+        }
+      }
+      if (s < bestScore) {
+        bestScore = s;
+        bestFour = pool;
+        if (s === 0) break;
+      }
+    }
+    chosen = bestBalancedSplit(bestFour);
+    label = "안 만나본 조합";
+  } else {
+    // balance: sample combinations from waiting pool and pick minimum rating diff
+    let bestCombo = bestBalancedSplit(avail.slice(0, 4));
+    let bestDiff = Infinity;
+    const tries = avail.length <= 6 ? 25 : 40;
+    for (let t = 0; t < tries; t++) {
+      const pool = [...avail].sort(() => Math.random() - 0.5).slice(0, 4);
+      const sp = bestBalancedSplit(pool);
+      const diff = Math.abs((getPlayerRating(sp[0]) + getPlayerRating(sp[1])) - (getPlayerRating(sp[2]) + getPlayerRating(sp[3])));
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        bestCombo = sp;
+      }
+    }
+    chosen = bestCombo;
+    label = "밸런스 50:50";
+  }
+
+  selectedIds = chosen.map(p => p.id);
+  closeSheet();
+  renderUnassigned();
+  showToast(`${label}으로 4명 선택 완료! 확인 후 대기줄에 추가하세요`);
 };
 document.getElementById("btnExitMode").onclick = () => {
   isExitMode = !isExitMode;
@@ -2451,7 +2806,7 @@ function renderStatsSheet() {
                 <span class="res-badge ${badgeCls}">${badgeText}${scoreStr ? " · " + scoreStr : ""}</span>
                 ${isConfirm
                   ? `<button type="button" class="btn sm danger" onclick="deleteResultConfirm('${r.id}')">확인 삭제</button><button type="button" class="btn sm" onclick="askDeleteResult('${r.id}')">취소</button>`
-                  : `<button type="button" class="btn sm" onclick="askDeleteResult('${r.id}')">삭제</button>`
+                  : `<button type="button" class="btn sm" onclick="openEditResultSheet('${r.id}')">수정</button><button type="button" class="btn sm" onclick="askDeleteResult('${r.id}')">삭제</button>`
                 }
               </div>
             </div>
@@ -2511,6 +2866,168 @@ function renderStatsSheet() {
 }
 
 document.getElementById("btnStats").onclick = () => renderStatsSheet();
+
+/* Edit Saved Match Result */
+let editResultDraft = null;
+
+function buildEditableRoster() {
+  const map = {};
+  members.forEach(m => {
+    map["m_" + m.code] = { id: "m_" + m.code, code: m.code, name: m.name, nick: m.nick || "", gender: m.gender || "", isGuest: false };
+  });
+  attendees.forEach(a => {
+    const k = a.code ? "m_" + a.code : "g_" + a.name;
+    if (!map[k]) map[k] = { id: a.id, code: a.code || "", name: a.name, nick: a.nick || "", gender: a.gender || "", isGuest: !!a.isGuest };
+  });
+  if (editResultDraft) {
+    [...(editResultDraft.teamA || []), ...(editResultDraft.teamB || [])].forEach(p => {
+      const k = p.code ? "m_" + p.code : "g_" + p.name;
+      if (!map[k]) map[k] = { id: p.id, code: p.code || "", name: p.name, nick: p.nick || "", gender: p.gender || "", isGuest: !!p.isGuest };
+    });
+  }
+  return Object.keys(map).map(k => ({ key: k, data: map[k] })).sort((a, b) => a.data.name.localeCompare(b.data.name, "ko"));
+}
+
+window.openEditResultSheet = function(id) {
+  const r = results.find(x => x.id === id);
+  if (!r) return;
+  editResultDraft = {
+    id: r.id,
+    court: r.court,
+    ts: r.ts,
+    teamA: (r.teamA || []).map(p => Object.assign({}, p)),
+    teamB: (r.teamB || []).map(p => Object.assign({}, p)),
+    winner: r.winner || "A",
+    scoreA: (typeof r.scoreA === "number") ? r.scoreA : "",
+    scoreB: (typeof r.scoreB === "number") ? r.scoreB : ""
+  };
+  renderEditResultSheet();
+};
+
+function renderEditResultSheet() {
+  if (!editResultDraft) return;
+  const roster = buildEditableRoster();
+  function selectHtml(side, slotIdx, curPlayer) {
+    const curKey = curPlayer ? (curPlayer.code ? "m_" + curPlayer.code : "g_" + curPlayer.name) : "";
+    const opts = roster.map(item => `<option value="${item.key}" ${item.key === curKey ? 'selected' : ''}>${item.data.name}${item.data.gender ? ' (' + item.data.gender + ')' : ''}</option>`).join("");
+    return `<select class="sel" style="width:100%;min-height:38px" onchange="changeEditResultPlayer('${side}', ${slotIdx}, this.value)">${opts}</select>`;
+  }
+  const d = editResultDraft;
+  openSheet(`
+    <div class="sheet-head">
+      <h2 class="sheet-title">경기 기록 수정</h2>
+      <button type="button" class="btn sm" onclick="renderStatsSheet()">뒤로</button>
+    </div>
+    <div class="sheet-body">
+      <div style="font-size:12.5px;color:var(--quiet)">${fmtDateShort(d.ts)} · ${d.court}번 코트 · 선수와 점수를 바꾸면 랭킹이 바로 다시 계산돼요.</div>
+      <div style="display:flex;justify-content:flex-end">
+        <button type="button" class="btn sm" onclick="swapEditResultTeams()">⇄ A팀 ↔ B팀 맞바꾸기</button>
+      </div>
+      <div class="edit-team-grid">
+        <div class="edit-team-card">
+          <div style="font-size:12px;font-weight:800;color:var(--team-a)">A팀</div>
+          ${selectHtml('A', 0, d.teamA[0])}
+          ${selectHtml('A', 1, d.teamA[1])}
+          <button type="button" class="inline-score-btn ${d.scoreA !== '' ? 'filled' : ''}" style="width:100%" onclick="openEditResultScorePicker('A')">점수: ${d.scoreA !== '' ? d.scoreA + '점' : '선택 안 함'}</button>
+        </div>
+        <div class="edit-team-card">
+          <div style="font-size:12px;font-weight:800;color:var(--team-b)">B팀</div>
+          ${selectHtml('B', 0, d.teamB[0])}
+          ${selectHtml('B', 1, d.teamB[1])}
+          <button type="button" class="inline-score-btn ${d.scoreB !== '' ? 'filled' : ''}" style="width:100%" onclick="openEditResultScorePicker('B')">점수: ${d.scoreB !== '' ? d.scoreB + '점' : '선택 안 함'}</button>
+        </div>
+      </div>
+      <div style="font-size:13px;font-weight:700">승패</div>
+      <div class="win-btn-row">
+        <button type="button" class="win-pick ${d.winner === 'A' ? 'active-a' : ''}" onclick="setEditResultWinner('A')">A팀 승</button>
+        <button type="button" class="win-pick ${d.winner === 'D' ? 'active-d' : ''}" onclick="setEditResultWinner('D')">무승부</button>
+        <button type="button" class="win-pick ${d.winner === 'B' ? 'active-b' : ''}" onclick="setEditResultWinner('B')">B팀 승</button>
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:4px">
+        <button type="button" class="btn" onclick="renderStatsSheet()">취소</button>
+        <button type="button" class="btn primary" onclick="saveEditResult()">수정 저장</button>
+      </div>
+    </div>
+  `);
+}
+
+window.changeEditResultPlayer = function(side, slotIdx, key) {
+  if (!editResultDraft) return;
+  const roster = buildEditableRoster();
+  const found = roster.find(x => x.key === key);
+  if (!found) return;
+  if (side === "A") editResultDraft.teamA[slotIdx] = Object.assign({}, found.data);
+  else editResultDraft.teamB[slotIdx] = Object.assign({}, found.data);
+};
+
+window.swapEditResultTeams = function() {
+  if (!editResultDraft) return;
+  const tmpT = editResultDraft.teamA;
+  editResultDraft.teamA = editResultDraft.teamB;
+  editResultDraft.teamB = tmpT;
+  const tmpS = editResultDraft.scoreA;
+  editResultDraft.scoreA = editResultDraft.scoreB;
+  editResultDraft.scoreB = tmpS;
+  if (editResultDraft.winner === "A") editResultDraft.winner = "B";
+  else if (editResultDraft.winner === "B") editResultDraft.winner = "A";
+  renderEditResultSheet();
+};
+
+window.setEditResultWinner = function(w) {
+  if (!editResultDraft) return;
+  editResultDraft.winner = w;
+  renderEditResultSheet();
+};
+
+window.openEditResultScorePicker = function(side) {
+  if (!editResultDraft) return;
+  const cur = side === "A" ? editResultDraft.scoreA : editResultDraft.scoreB;
+  scorePickerCtx = {
+    onSelect: function(val) {
+      if (side === "A") editResultDraft.scoreA = val;
+      else editResultDraft.scoreB = val;
+      if (editResultDraft.scoreA !== "" && editResultDraft.scoreB !== "") {
+        const a = Number(editResultDraft.scoreA), b = Number(editResultDraft.scoreB);
+        editResultDraft.winner = a > b ? "A" : b > a ? "B" : "D";
+      }
+      renderEditResultSheet();
+    },
+    onCancel: function() { renderEditResultSheet(); }
+  };
+  const nums = [];
+  for (let i = 0; i <= 30; i++) {
+    const active = (cur !== "" && Number(cur) === i) ? "active" : "";
+    nums.push(`<button type="button" class="score-cell-btn ${active}" onclick="pickScoreValue(${i})">${i}</button>`);
+  }
+  openSheet(`
+    <div class="sheet-head">
+      <h2 class="sheet-title">${side}팀 점수 수정</h2>
+      <div style="display:flex;gap:6px">
+        <button type="button" class="btn sm" onclick="pickScoreValue('')">지우기</button>
+        <button type="button" class="btn sm" onclick="closeScorePicker()">닫기</button>
+      </div>
+    </div>
+    <div class="sheet-body">
+      <div class="score-grid-030">${nums.join("")}</div>
+    </div>
+  `);
+};
+
+window.saveEditResult = function() {
+  if (!editResultDraft) return;
+  const r = results.find(x => x.id === editResultDraft.id);
+  if (r) {
+    r.teamA = editResultDraft.teamA;
+    r.teamB = editResultDraft.teamB;
+    r.winner = editResultDraft.winner;
+    r.scoreA = editResultDraft.scoreA === "" ? null : Number(editResultDraft.scoreA);
+    r.scoreB = editResultDraft.scoreB === "" ? null : Number(editResultDraft.scoreB);
+    persistAll();
+  }
+  editResultDraft = null;
+  renderStatsSheet();
+  showToast("경기 기록을 수정했어요");
+};
 
 /* Members Sheet */
 function renderMembersSheet(editCode = null) {
