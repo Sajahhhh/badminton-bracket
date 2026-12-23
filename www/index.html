@@ -718,11 +718,53 @@
   }
   .stats-tabs {
     display: grid;
-    grid-template-columns: 1fr 1fr 1fr;
-    gap: 6px;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 5px;
     background: var(--fill);
     padding: 4px;
     border-radius: 12px;
+  }
+  .league-matrix-wrap {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .league-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    text-align: center;
+  }
+  .league-table th, .league-table td {
+    padding: 7px 6px;
+    border-bottom: 1px solid var(--line);
+    border-right: 1px solid var(--line);
+    white-space: nowrap;
+  }
+  .league-table th {
+    background: var(--fill);
+    font-weight: 800;
+    color: var(--quiet);
+  }
+  .league-table td.self {
+    background: var(--fill);
+    color: var(--quiet);
+  }
+  .league-table td.win {
+    background: var(--green-bg);
+    color: var(--green);
+    font-weight: 800;
+  }
+  .league-table td.loss {
+    background: var(--red-bg);
+    color: var(--red);
+    font-weight: 700;
+  }
+  .league-table td.draw {
+    background: var(--amber-bg);
+    color: var(--amber);
+    font-weight: 700;
   }
   .stats-tab {
     appearance: none;
@@ -2287,6 +2329,10 @@ function openAutoPickSheet() {
           <div class="auto-mode-title">👫 성별 맞춤</div>
           <div class="auto-mode-desc">남복·여복 1순위 → 혼복 2순위 → 성별 무관 밸런스</div>
         </button>
+        <button type="button" class="auto-mode-btn" style="grid-column:1 / -1;border-color:var(--key)" onclick="applyAutoPick('league')">
+          <div class="auto-mode-title">🏆 리그전 편성 (하루 1회 중복 방지)</div>
+          <div class="auto-mode-desc">오늘 같은 팀·상대끼리 안 붙은 새 조합만 편성 (남복·여복 1순위 → 혼복 2순위)</div>
+        </button>
       </div>
     </div>
   `);
@@ -2344,6 +2390,98 @@ window.applyAutoPick = function(mode) {
       chosen = bestBalancedSplit(sorted.slice(0, 4));
       label = "성별 무관 밸런스";
     }
+  } else if (mode === "league") {
+    // Today's exact team-vs-team matchups & opponent counts (results + playing + queued)
+    const todayKey = fmtDateKey(Date.now());
+    const usedMatchSigs = new Set();
+    const oppCounts = {};
+    const pairCounts = {};
+    const canonTeam = (arr) => arr.slice().sort().join("+");
+    const addSig = (tA, tB) => {
+      const kA = canonTeam(tA);
+      const kB = canonTeam(tB);
+      const sig = kA < kB ? `${kA}__VS__${kB}` : `${kB}__VS__${kA}`;
+      usedMatchSigs.add(sig);
+      const all4 = [...tA, ...tB].slice().sort().join("|");
+      usedMatchSigs.add("SET:" + all4);
+      tA.forEach(a => {
+        tB.forEach(b => {
+          const ok = a < b ? `${a}|${b}` : `${b}|${a}`;
+          oppCounts[ok] = (oppCounts[ok] || 0) + 1;
+        });
+      });
+      if (tA.length === 2) {
+        const pk = tA[0] < tA[1] ? `${tA[0]}|${tA[1]}` : `${tA[1]}|${tA[0]}`;
+        pairCounts[pk] = (pairCounts[pk] || 0) + 1;
+      }
+      if (tB.length === 2) {
+        const pk = tB[0] < tB[1] ? `${tB[0]}|${tB[1]}` : `${tB[1]}|${tB[0]}`;
+        pairCounts[pk] = (pairCounts[pk] || 0) + 1;
+      }
+    };
+    results.forEach(r => {
+      if (!r || fmtDateKey(r.ts) !== todayKey) return;
+      addSig((r.teamA || []).map(playerKey), (r.teamB || []).map(playerKey));
+    });
+    courts.forEach(c => {
+      if (!c || !c.match) return;
+      addSig(c.match.a.map(id => playerKey(findPlayer(id))).filter(Boolean), c.match.b.map(id => playerKey(findPlayer(id))).filter(Boolean));
+    });
+    queue.forEach(q => {
+      if (!q) return;
+      addSig(q.a.map(id => playerKey(findPlayer(id))).filter(Boolean), q.b.map(id => playerKey(findPlayer(id))).filter(Boolean));
+    });
+
+    // Search all combinations (up to first 14 waiting players sorted by games/waitSince)
+    const ordered = [...avail].sort((a, b) => (a.games - b.games) || (a.waitSince - b.waitSince));
+    const n = Math.min(ordered.length, 14);
+    let bestCombo = null;
+    let bestCost = Infinity;
+    for (let i = 0; i < n; i++) {
+      for (let j = i + 1; j < n; j++) {
+        for (let k = j + 1; k < n; k++) {
+          for (let l = k + 1; l < n; l++) {
+            const four = [ordered[i], ordered[j], ordered[k], ordered[l]];
+            const gScore = getMatchGenderScore(four);
+            const setSig = "SET:" + four.map(playerKey).sort().join("|");
+            if (usedMatchSigs.has(setSig)) continue;
+            // Evaluate all 3 splits
+            const splits = [[[0,1],[2,3]], [[0,2],[1,3]], [[0,3],[1,2]]];
+            splits.forEach(sp => {
+              const tA = [four[sp[0][0]], four[sp[0][1]]];
+              const tB = [four[sp[1][0]], four[sp[1][1]]];
+              const kA = tA.map(playerKey);
+              const kB = tB.map(playerKey);
+              const sigA = canonTeam(kA), sigB = canonTeam(kB);
+              const mSig = sigA < sigB ? `${sigA}__VS__${sigB}` : `${sigB}__VS__${sigA}`;
+              if (usedMatchSigs.has(mSig)) return;
+              let oppSum = 0;
+              kA.forEach(a => kB.forEach(b => {
+                const ok = a < b ? `${a}|${b}` : `${b}|${a}`;
+                oppSum += (oppCounts[ok] || 0);
+              }));
+              const pkA = kA[0] < kA[1] ? `${kA[0]}|${kA[1]}` : `${kA[1]}|${kA[0]}`;
+              const pkB = kB[0] < kB[1] ? `${kB[0]}|${kB[1]}` : `${kB[1]}|${kB[0]}`;
+              const partnerSum = (pairCounts[pkA] || 0) + (pairCounts[pkB] || 0);
+              const mmffPen = isMMvsFF(tA, tB) ? 100000 : 0;
+              const waitTie = (i + j + k + l) * 0.1;
+              const cost = mmffPen + gScore * 10000 + oppSum * 100 + partnerSum * 20 + waitTie;
+              if (cost < bestCost) {
+                bestCost = cost;
+                bestCombo = [tA[0], tA[1], tB[0], tB[1]];
+              }
+            });
+          }
+        }
+      }
+    }
+    if (!bestCombo) {
+      closeSheet();
+      showToast("오늘 안 붙어본 새 리그전 조합이 없어요! (하루 1회 중복 매칭 방지)");
+      return;
+    }
+    chosen = bestCombo;
+    label = "🏆 리그전 (오늘 첫 매칭)";
   } else if (mode === "fresh_mix") {
     const pairCounts = getPairHistoryCounts();
     let bestFour = pickPreferredGenderFour([...avail].sort((a, b) => a.waitSince - b.waitSince));
@@ -2914,8 +3052,64 @@ window.selectCopyStatsArea = function() {
   } catch (e) {}
 };
 
+function computeLeagueData() {
+  const todayKey = fmtDateKey(Date.now());
+  const matches = results.filter(r => r && fmtDateKey(r.ts) === todayKey);
+  const pMap = {};
+  const h2h = {}; // h2h[k1][k2] = { w, l, d }
+  const ensureP = (p) => {
+    const k = playerKey(p);
+    if (!pMap[k]) pMap[k] = { key: k, name: p.name, gender: p.gender || "", wins: 0, losses: 0, draws: 0, diff: 0, scoredGames: 0, games: 0 };
+    if (!h2h[k]) h2h[k] = {};
+    return k;
+  };
+  matches.forEach(r => {
+    const hasScore = (typeof r.scoreA === "number" && typeof r.scoreB === "number");
+    const keysA = (r.teamA || []).map(ensureP);
+    const keysB = (r.teamB || []).map(ensureP);
+    keysA.forEach(ka => {
+      const s = pMap[ka];
+      s.games += 1;
+      if (r.winner === "A") s.wins += 1;
+      else if (r.winner === "B") s.losses += 1;
+      else s.draws += 1;
+      if (hasScore) { s.scoredGames += 1; s.diff += (r.scoreA - r.scoreB); }
+      keysB.forEach(kb => {
+        if (!h2h[ka][kb]) h2h[ka][kb] = { w: 0, l: 0, d: 0 };
+        if (r.winner === "A") h2h[ka][kb].w += 1;
+        else if (r.winner === "B") h2h[ka][kb].l += 1;
+        else h2h[ka][kb].d += 1;
+      });
+    });
+    keysB.forEach(kb => {
+      const s = pMap[kb];
+      s.games += 1;
+      if (r.winner === "B") s.wins += 1;
+      else if (r.winner === "A") s.losses += 1;
+      else s.draws += 1;
+      if (hasScore) { s.scoredGames += 1; s.diff += (r.scoreB - r.scoreA); }
+      keysA.forEach(ka => {
+        if (!h2h[kb][ka]) h2h[kb][ka] = { w: 0, l: 0, d: 0 };
+        if (r.winner === "B") h2h[kb][ka].w += 1;
+        else if (r.winner === "A") h2h[kb][ka].l += 1;
+        else h2h[kb][ka].d += 1;
+      });
+    });
+  });
+  const ranking = Object.keys(pMap).map(k => {
+    const s = pMap[k];
+    const decided = s.wins + s.losses;
+    s.winRate = decided > 0 ? Math.round((s.wins / decided) * 100) : 0;
+    return s;
+  }).sort((a, b) => (b.wins - a.wins) || (b.winRate - a.winRate) || (b.diff - a.diff) || a.name.localeCompare(b.name, "ko"));
+  ranking.forEach((s, idx) => { s.rank = idx + 1; });
+  return { matches, ranking, h2h };
+}
+
 function renderStatsSheet() {
-  const data = computeStats(statsPeriod);
+  const isLeagueTab = statsPeriod === "league";
+  const leagueData = isLeagueTab ? computeLeagueData() : null;
+  const data = isLeagueTab ? { matches: leagueData.matches, ranking: leagueData.ranking } : computeStats(statsPeriod);
   const topWin = data.ranking.length > 0 ? data.ranking[0].wins + "승" : "-";
   const hasAnyScore = data.ranking.some(s => s.scoredGames > 0);
 
@@ -3015,6 +3209,42 @@ function renderStatsSheet() {
     `;
   }
 
+  let leagueMatrixHtml = "";
+  if (isLeagueTab && leagueData.ranking.length > 0) {
+    const players = leagueData.ranking;
+    leagueMatrixHtml = `
+      <div style="font-size:14px;font-weight:700;margin-top:4px">🏆 오늘 리그전 상대 전적표 (가로 기준 승-패)</div>
+      <div class="league-matrix-wrap">
+        <table class="league-table">
+          <thead>
+            <tr>
+              <th>선수</th>
+              ${players.map(p => {
+                const cls = p.gender === "남" ? "gender-m" : p.gender === "여" ? "gender-f" : "";
+                return `<th><span class="${cls}">${p.name}</span></th>`;
+              }).join("")}
+            </tr>
+          </thead>
+          <tbody>
+            ${players.map(rowP => `
+              <tr>
+                <td style="font-weight:800;background:var(--fill)"><span class="${rowP.gender === '남' ? 'gender-m' : rowP.gender === '여' ? 'gender-f' : ''}">${rowP.name}</span></td>
+                ${players.map(colP => {
+                  if (rowP.key === colP.key) return `<td class="self">—</td>`;
+                  const rec = (leagueData.h2h[rowP.key] || {})[colP.key];
+                  if (!rec) return `<td>·</td>`;
+                  const cls = rec.w > rec.l ? "win" : rec.l > rec.w ? "loss" : "draw";
+                  const txt = rec.d > 0 ? `${rec.w}-${rec.l}-${rec.d}` : `${rec.w}-${rec.l}`;
+                  return `<td class="${cls}">${txt}</td>`;
+                }).join("")}
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
   openSheet(`
     <div class="sheet-head">
       <h2 class="sheet-title">📊 경기 결과 분석</h2>
@@ -3026,16 +3256,18 @@ function renderStatsSheet() {
     </div>
     <div class="sheet-body">
       <div class="stats-tabs">
-        <button type="button" class="stats-tab ${statsPeriod === 'day' ? 'active' : ''}" onclick="setStatsPeriod('day')">일일 (오늘)</button>
-        <button type="button" class="stats-tab ${statsPeriod === 'week' ? 'active' : ''}" onclick="setStatsPeriod('week')">일주 (7일)</button>
-        <button type="button" class="stats-tab ${statsPeriod === 'month' ? 'active' : ''}" onclick="setStatsPeriod('month')">한달 (30일)</button>
+        <button type="button" class="stats-tab ${statsPeriod === 'day' ? 'active' : ''}" onclick="setStatsPeriod('day')">일일</button>
+        <button type="button" class="stats-tab ${statsPeriod === 'week' ? 'active' : ''}" onclick="setStatsPeriod('week')">일주</button>
+        <button type="button" class="stats-tab ${statsPeriod === 'month' ? 'active' : ''}" onclick="setStatsPeriod('month')">한달</button>
+        <button type="button" class="stats-tab ${statsPeriod === 'league' ? 'active' : ''}" onclick="setStatsPeriod('league')">🏆 리그전</button>
       </div>
       <div class="kpi-row">
         <div class="kpi-box"><div class="kpi-label">총 경기</div><div class="kpi-val">${data.matches.length}</div></div>
         <div class="kpi-box"><div class="kpi-label">참여 인원</div><div class="kpi-val">${data.ranking.length}명</div></div>
         <div class="kpi-box"><div class="kpi-label">최다승</div><div class="kpi-val">${topWin}</div></div>
       </div>
-      <div style="font-size:14px;font-weight:700">등수 (승수 → 승률 → 득실순)</div>
+      ${leagueMatrixHtml}
+      <div style="font-size:14px;font-weight:700">${isLeagueTab ? "🏆 리그전 순위 (승수 → 승률 → 득실순)" : "등수 (승수 → 승률 → 득실순)"}</div>
       ${rankHtml}
       ${logHtml}
       ${mtgHtml}
