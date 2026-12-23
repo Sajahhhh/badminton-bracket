@@ -767,6 +767,84 @@
   .res-badge.a { background: var(--team-a-bg); color: var(--team-a); }
   .res-badge.b { background: var(--team-b-bg); color: var(--team-b); }
   .res-badge.d { background: var(--line); color: var(--text); }
+  .pending-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .pending-row {
+    background: var(--fill);
+    border-radius: 12px;
+    padding: 8px 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .pending-meta {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--quiet);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .pending-team {
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .inline-score {
+    width: 44px;
+    min-height: 36px;
+    text-align: center;
+    font-size: 14px;
+    font-weight: 700;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: var(--card);
+    color: var(--text);
+    font-family: inherit;
+    font-variant-numeric: tabular-nums;
+    padding: 0 4px;
+    flex-shrink: 0;
+  }
+  .pending-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+  .p-win-btn {
+    appearance: none;
+    border: 1px solid var(--line);
+    background: var(--card);
+    color: var(--text);
+    border-radius: 8px;
+    min-height: 36px;
+    padding: 0 10px;
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .p-win-btn.a {
+    color: var(--team-a);
+    border-color: var(--team-a);
+    background: var(--team-a-bg);
+  }
+  .p-win-btn.b {
+    color: var(--team-b);
+    border-color: var(--team-b);
+    background: var(--team-b-bg);
+  }
+  .p-win-btn.d {
+    color: var(--quiet);
+  }
+  .p-win-btn:active { transform: scale(.96); }
 </style>
 </head>
 <body>
@@ -850,6 +928,14 @@
       </div>
     </div>
   </section>
+
+  <section class="card">
+    <div class="sec-head">
+      <h2 class="sec-title">경기 결과 입력 <span class="count-pill" id="pendingCount">0경기</span></h2>
+      <div style="font-size:12px;color:var(--quiet)">점수는 선택 입력 · <b>A승 / 무 / B승</b> 누르면 바로 저장돼요</div>
+    </div>
+    <div class="pending-list" id="pendingList"></div>
+  </section>
 </div>
 
 <!-- Sheet container -->
@@ -898,6 +984,8 @@ let settings = loadJSON("tb_settings", {
 
 let results = loadJSON("tb_results", []);
 if (!Array.isArray(results)) results = [];
+let pendingResults = loadJSON("tb_pending_results", []);
+if (!Array.isArray(pendingResults)) pendingResults = [];
 let statsPeriod = "day";
 let pendingFinishIdx = -1;
 let pendingWinner = "";
@@ -914,6 +1002,7 @@ function persistAll() {
   saveJSON("tb_queue", queue);
   saveJSON("tb_settings", settings);
   saveJSON("tb_results", results);
+  saveJSON("tb_pending_results", pendingResults);
 }
 
 function showToast(msg) {
@@ -1279,6 +1368,91 @@ function renderUnassigned() {
   document.getElementById("btnAddQueue").disabled = selectedIds.length !== 4;
 }
 
+function renderPendingResults() {
+  const list = document.getElementById("pendingList");
+  const countEl = document.getElementById("pendingCount");
+  if (!list || !countEl) return;
+  countEl.textContent = `${pendingResults.length}경기`;
+
+  if (pendingResults.length === 0) {
+    list.innerHTML = `<div style="color:var(--quiet);font-size:13px;padding:4px 0">입력 대기 중인 경기가 없어요. 코트에서 <b>경기 종료</b>를 누르면 여기에 한 줄씩 쌓여요.</div>`;
+    return;
+  }
+
+  list.innerHTML = pendingResults.map((pr, idx) => {
+    const aNames = (pr.teamA || []).map(fmtPlayerSimpleHtml).join("·");
+    const bNames = (pr.teamB || []).map(fmtPlayerSimpleHtml).join("·");
+    const d = new Date(pr.ts);
+    const timeStr = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+    const sA = (pr.draftA !== undefined && pr.draftA !== null) ? pr.draftA : "";
+    const sB = (pr.draftB !== undefined && pr.draftB !== null) ? pr.draftB : "";
+    return `
+      <div class="pending-row">
+        <span class="pending-meta">${pr.court}C · ${timeStr}</span>
+        <span class="pending-team"><span class="team-tag a">A</span> ${aNames}</span>
+        <input type="number" inputmode="numeric" min="0" max="99" class="inline-score" placeholder="A" value="${sA}" oninput="onPendingScoreInput(${idx}, 'A', this.value)" aria-label="A팀 점수">
+        <span style="color:var(--quiet);font-size:12px;font-weight:700;flex-shrink:0">:</span>
+        <input type="number" inputmode="numeric" min="0" max="99" class="inline-score" placeholder="B" value="${sB}" oninput="onPendingScoreInput(${idx}, 'B', this.value)" aria-label="B팀 점수">
+        <span class="pending-team"><span class="team-tag b">B</span> ${bNames}</span>
+        <div class="pending-actions">
+          <button type="button" class="p-win-btn a" onclick="commitPendingResult(${idx}, 'A')">A승</button>
+          <button type="button" class="p-win-btn d" onclick="commitPendingResult(${idx}, 'D')">무</button>
+          <button type="button" class="p-win-btn b" onclick="commitPendingResult(${idx}, 'B')">B승</button>
+          <button type="button" class="btn sm" onclick="dismissPendingResult(${idx})" aria-label="삭제">×</button>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+window.onPendingScoreInput = function(idx, side, val) {
+  const pr = pendingResults[idx];
+  if (!pr) return;
+  if (side === "A") pr.draftA = val;
+  else pr.draftB = val;
+  saveJSON("tb_pending_results", pendingResults);
+};
+
+window.commitPendingResult = function(idx, winner) {
+  const pr = pendingResults[idx];
+  if (!pr) return;
+  const aStr = (pr.draftA !== undefined && pr.draftA !== null) ? String(pr.draftA).trim() : "";
+  const bStr = (pr.draftB !== undefined && pr.draftB !== null) ? String(pr.draftB).trim() : "";
+  let scoreA = aStr !== "" ? parseInt(aStr, 10) : null;
+  let scoreB = bStr !== "" ? parseInt(bStr, 10) : null;
+  if (isNaN(scoreA)) scoreA = null;
+  if (isNaN(scoreB)) scoreB = null;
+  let finalWinner = winner;
+  if (!finalWinner && scoreA !== null && scoreB !== null) {
+    finalWinner = scoreA > scoreB ? "A" : scoreB > scoreA ? "B" : "D";
+  }
+  const rec = {
+    id: pr.id,
+    ts: pr.ts,
+    court: pr.court,
+    durationSec: pr.durationSec || 0,
+    teamA: pr.teamA,
+    teamB: pr.teamB,
+    winner: finalWinner,
+    scoreA: scoreA,
+    scoreB: scoreB
+  };
+  results.unshift(rec);
+  pendingResults.splice(idx, 1);
+  persistAll();
+  renderPendingResults();
+  const wText = finalWinner === "A" ? "A팀 승" : finalWinner === "B" ? "B팀 승" : "무승부";
+  const sText = (scoreA !== null && scoreB !== null) ? ` (${scoreA}:${scoreB})` : "";
+  showToast(`${pr.court}번 코트 결과 저장 · ${wText}${sText}`);
+};
+
+window.dismissPendingResult = function(idx) {
+  pendingResults.splice(idx, 1);
+  persistAll();
+  renderPendingResults();
+  showToast("대기 중인 결과 항목을 지웠어요");
+};
+
 function renderAll() {
   document.getElementById("chkAuto").checked = settings.autoAnnounce;
   document.getElementById("selAutoMin").value = String(settings.autoMinutes);
@@ -1287,6 +1461,7 @@ function renderAll() {
   renderCourts();
   renderQueue();
   renderUnassigned();
+  renderPendingResults();
 }
 
 window.togglePick = function(id) {
@@ -1434,47 +1609,34 @@ window.skipCourtResult = function() {
 window.finishCourt = function(idx) {
   const c = courts[idx];
   if (!c || !c.match) return;
-  pendingFinishIdx = idx;
-  pendingWinner = "";
-  const aHtml = c.match.a.map(id => fmtNameHtml(findPlayer(id))).join("<br>");
-  const bHtml = c.match.b.map(id => fmtNameHtml(findPlayer(id))).join("<br>");
-  const elapsed = c.startedAt ? fmtTime(Date.now() - c.startedAt) : "00:00";
-
-  openSheet(`
-    <div class="sheet-head">
-      <h2 class="sheet-title">${c.num}번 코트 경기 결과 입력</h2>
-      <button type="button" class="btn sm" onclick="closeSheet()">취소</button>
-    </div>
-    <div class="sheet-body">
-      <div style="font-size:13px;color:var(--quiet)">경기 시간 ${elapsed} · <b>승패만 눌러도 저장</b>되고, 점수는 원하시면 같이 입력하세요.</div>
-      <div class="result-teams">
-        <div class="result-team-box" id="resBoxA">
-          <div style="font-size:12px;font-weight:800;color:var(--team-a)">A팀</div>
-          <div style="font-size:15px;font-weight:700;line-height:1.4">${aHtml}</div>
-          <input type="number" inputmode="numeric" min="0" max="99" class="score-inp" id="resScoreA" placeholder="점수" oninput="onResultScoreInput()">
-        </div>
-        <div class="result-vs">VS</div>
-        <div class="result-team-box" id="resBoxB">
-          <div style="font-size:12px;font-weight:800;color:var(--team-b)">B팀</div>
-          <div style="font-size:15px;font-weight:700;line-height:1.4">${bHtml}</div>
-          <input type="number" inputmode="numeric" min="0" max="99" class="score-inp" id="resScoreB" placeholder="점수" oninput="onResultScoreInput()">
-        </div>
-      </div>
-      <div style="font-size:13px;font-weight:700">승패 선택</div>
-      <div class="win-btn-row">
-        <button type="button" class="win-pick" id="resWinA" onclick="pickResultWinner('A')">A팀 승</button>
-        <button type="button" class="win-pick" id="resWinD" onclick="pickResultWinner('D')">무승부</button>
-        <button type="button" class="win-pick" id="resWinB" onclick="pickResultWinner('B')">B팀 승</button>
-      </div>
-      <div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;margin-top:4px">
-        <button type="button" class="btn sm" onclick="skipCourtResult()">기록 없이 종료</button>
-        <div style="display:flex;gap:8px">
-          <button type="button" class="btn" onclick="closeSheet()">취소</button>
-          <button type="button" class="btn primary" id="btnSaveResult" onclick="saveCourtResult()" disabled>저장하고 종료</button>
-        </div>
-      </div>
-    </div>
-  `);
+  const now = Date.now();
+  const elapsedSec = c.startedAt ? Math.max(0, Math.floor((now - c.startedAt) / 1000)) : 0;
+  pendingResults.push({
+    id: "r_" + now + "_" + Math.random().toString(36).slice(2, 6),
+    ts: now,
+    court: c.num,
+    durationSec: elapsedSec,
+    teamA: c.match.a.map(snapshotPlayer),
+    teamB: c.match.b.map(snapshotPlayer),
+    draftA: "",
+    draftB: ""
+  });
+  [...c.match.a, ...c.match.b].forEach(id => {
+    const p = findPlayer(id);
+    if (p) {
+      p.games += 1;
+      p.waitSince = now;
+    }
+  });
+  const courtNum = c.num;
+  c.match = null;
+  c.status = "empty";
+  c.startedAt = null;
+  c.announced = false;
+  autoAssignCourts();
+  persistAll();
+  renderAll();
+  showToast(`${courtNum}번 코트 종료 · 맨 아래 칸에서 결과를 선택해 주세요`);
 };
 
 window.swapCourt = function(idx, targetNumStr) {
