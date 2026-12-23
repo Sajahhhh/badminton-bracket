@@ -89,14 +89,9 @@
     align-items: center;
     gap: 10px;
   }
-  .brand-icon {
+  .brand img {
     width: 34px;
     height: 34px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 26px;
-    line-height: 1;
   }
   .brand-title {
     margin: 0;
@@ -160,7 +155,7 @@
 
   /* Hero auto announce bar */
   .hero {
-    background: linear-gradient(135deg, #14181F 0%, #1E3A8A 60%, #2563EB 100%);
+    background: #14181F url(_platform/backdrops/e4.jpg) center / cover;
     border-radius: 20px;
     padding: 16px 18px;
     color: #FFFFFF;
@@ -498,7 +493,10 @@
   /* Sheet / Modal */
   .sheet-backdrop {
     position: fixed;
-    inset: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
     background: rgb(0 0 0 / .45);
     display: flex;
     align-items: flex-end;
@@ -576,19 +574,213 @@
     z-index: 80;
     box-shadow: 0 8px 24px rgb(0 0 0 / .2);
   }
+  .court-foot-btns {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .result-teams {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 10px;
+    align-items: stretch;
+  }
+  .result-team-box {
+    background: var(--fill);
+    border-radius: 14px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    text-align: center;
+    border: 2px solid transparent;
+  }
+  .result-team-box.win-a {
+    background: var(--team-a-bg);
+    border-color: var(--team-a);
+  }
+  .result-team-box.win-b {
+    background: var(--team-b-bg);
+    border-color: var(--team-b);
+  }
+  .result-vs {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--quiet);
+  }
+  .score-inp {
+    width: 100%;
+    min-height: 46px;
+    text-align: center;
+    font-size: 22px;
+    font-weight: 800;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: var(--card);
+    color: var(--text);
+    font-family: inherit;
+    font-variant-numeric: tabular-nums;
+  }
+  .win-btn-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px;
+  }
+  .win-pick {
+    appearance: none;
+    border: 1px solid var(--line);
+    background: var(--fill);
+    color: var(--text);
+    border-radius: 12px;
+    min-height: 44px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .win-pick.active-a {
+    background: var(--team-a);
+    color: #fff;
+    border-color: var(--team-a);
+  }
+  .win-pick.active-b {
+    background: var(--team-b);
+    color: #fff;
+    border-color: var(--team-b);
+  }
+  .win-pick.active-d {
+    background: var(--key);
+    color: var(--on-key);
+    border-color: var(--key);
+  }
+  .stats-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 6px;
+    background: var(--fill);
+    padding: 4px;
+    border-radius: 12px;
+  }
+  .stats-tab {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--quiet);
+    border-radius: 9px;
+    min-height: 38px;
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .stats-tab.active {
+    background: var(--card);
+    color: var(--text);
+    box-shadow: 0 1px 4px rgb(0 0 0 / .08);
+  }
+  .kpi-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px;
+  }
+  .kpi-box {
+    background: var(--fill);
+    border-radius: 12px;
+    padding: 10px 8px;
+    text-align: center;
+  }
+  .kpi-label {
+    font-size: 11.5px;
+    color: var(--quiet);
+    font-weight: 600;
+  }
+  .kpi-val {
+    font-size: 18px;
+    font-weight: 800;
+    margin-top: 2px;
+    font-variant-numeric: tabular-nums;
+  }
+  .rank-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+  .rank-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+  .rank-table th, .rank-table td {
+    padding: 9px 8px;
+    text-align: center;
+    border-bottom: 1px solid var(--line);
+    white-space: nowrap;
+  }
+  .rank-table tr:last-child td { border-bottom: 0; }
+  .rank-table th {
+    background: var(--fill);
+    font-size: 12px;
+    color: var(--quiet);
+    font-weight: 700;
+  }
+  .rank-table td.name-col, .rank-table th.name-col {
+    text-align: left;
+    padding-left: 10px;
+  }
+  .match-log-item {
+    background: var(--fill);
+    border-radius: 12px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .match-log-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--quiet);
+    gap: 8px;
+  }
+  .match-log-main {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 13.5px;
+    font-weight: 600;
+  }
+  .res-badge {
+    font-size: 11px;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 999px;
+  }
+  .res-badge.a { background: var(--team-a-bg); color: var(--team-a); }
+  .res-badge.b { background: var(--team-b-bg); color: var(--team-b); }
+  .res-badge.d { background: var(--line); color: var(--text); }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header class="topbar">
     <div class="brand">
-      <span class="brand-icon" aria-hidden="true">🏸</span>
+      <img src="_platform/pictures/tennis-racket.png" alt="">
       <div>
         <h1 class="brand-title">팀베일리 코트 현황판</h1>
         <div class="brand-sub" id="statusSub">대기 0경기 · 참석 0명</div>
       </div>
     </div>
     <div class="top-actions">
+      <button class="btn" id="btnStats">📊 결과 분석</button>
       <button class="btn" id="btnAttendees">이번 모임 참석자</button>
       <button class="btn" id="btnMembers">회원 관리</button>
       <button class="btn danger" id="btnNewMeeting">새 모임 시작</button>
@@ -599,7 +791,7 @@
     <div class="hero-row">
       <div>
         <h2 class="hero-title">모든 코트 공통 자동 음성 안내</h2>
-        <div class="hero-desc">경기 중인 코트가 설정 시간에 도달하면 대기 1번 경기를 1초 간격으로 3회 방송해요.</div>
+        <div class="hero-desc">설정 시간에 도달하면 대기 1번 경기를, 코트 시작 시에는 코트 번호와 경기 시작을 1초 간격으로 3회 방송해요.</div>
       </div>
       <div class="hero-controls">
         <label class="hero-check">
@@ -675,10 +867,10 @@ function loadJSON(key, fallback) {
   try {
     const raw = localStorage.getItem(key);
     return raw ? JSON.parse(raw) : fallback;
-  } catch { return fallback; }
+  } catch (e) { return fallback; }
 }
 function saveJSON(key, val) {
-  try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
+  try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
 }
 
 let members = loadJSON("tb_members", DEFAULT_MEMBERS);
@@ -704,6 +896,13 @@ let settings = loadJSON("tb_settings", {
   sortAsc: true
 });
 
+let results = loadJSON("tb_results", []);
+if (!Array.isArray(results)) results = [];
+let statsPeriod = "day";
+let pendingFinishIdx = -1;
+let pendingWinner = "";
+let confirmDeleteResultId = null;
+
 let selectedIds = [];
 let speakTimers = [];
 let isSpeaking = false;
@@ -714,6 +913,7 @@ function persistAll() {
   saveJSON("tb_courts", courts);
   saveJSON("tb_queue", queue);
   saveJSON("tb_settings", settings);
+  saveJSON("tb_results", results);
 }
 
 function showToast(msg) {
@@ -744,10 +944,15 @@ function fmtShortName(p) {
   return p ? p.name : "";
 }
 
+function pad2(n) {
+  const s = String(n);
+  return s.length < 2 ? "0" + s : s;
+}
+
 function fmtTime(ms) {
   const sec = Math.max(0, Math.floor(ms / 1000));
-  const m = String(Math.floor(sec / 60)).padStart(2, "0");
-  const s = String(sec % 60).padStart(2, "0");
+  const m = pad2(Math.floor(sec / 60));
+  const s = pad2(sec % 60);
   return `${m}:${s}`;
 }
 
@@ -755,7 +960,7 @@ function fmtWait(ms) {
   const sec = Math.max(0, Math.floor(ms / 1000));
   const m = Math.floor(sec / 60);
   const s = sec % 60;
-  return `${m}분 ${String(s).padStart(2, "0")}초 대기`;
+  return `${m}분 ${pad2(s)}초 대기`;
 }
 
 function getBusyIds() {
@@ -822,7 +1027,7 @@ function playBeep() {
     const audio = new Audio(ensureBeepUrl());
     audio.volume = 0.85;
     audio.play().catch(() => {});
-  } catch {}
+  } catch (e) {}
   try {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
@@ -838,7 +1043,7 @@ function playBeep() {
     gain.connect(ctx.destination);
     osc.start();
     osc.stop(ctx.currentTime + 0.2);
-  } catch {}
+  } catch (e) {}
 }
 
 function stopBroadcast() {
@@ -846,7 +1051,7 @@ function stopBroadcast() {
   speakTimers = [];
   isSpeaking = false;
   if ("speechSynthesis" in window) {
-    try { window.speechSynthesis.cancel(); } catch {}
+    try { window.speechSynthesis.cancel(); } catch (e) {}
   }
   document.getElementById("btnStopSpeak").disabled = true;
 }
@@ -854,7 +1059,7 @@ function stopBroadcast() {
 function speakText(text, onDone) {
   playBeep();
   if (!("speechSynthesis" in window)) {
-    showToast("이 기기에서는 음성 안내가 지원되지 않아요");
+    showToast("이 화면에서는 음성 안내가 지원되지 않아요. 공유 링크를 크롬에서 열어 보세요");
     if (onDone) onDone(false);
     return;
   }
@@ -874,27 +1079,20 @@ function speakText(text, onDone) {
     };
     u.onend = () => done(true);
     u.onerror = () => {
-      showToast("음성 출력이 막혔어요. 기기의 음성 안내 설정을 확인해 주세요");
+      showToast("음성 출력이 막혔어요. ⋯ → 공유 → 보기 전용 링크를 크롬에서 열어 보세요");
       done(false);
     };
     window.speechSynthesis.speak(u);
     const fallback = setTimeout(() => done(true), Math.max(4500, text.length * 220));
     speakTimers.push(fallback);
-  } catch {
-    showToast("음성 출력에 실패했어요");
+  } catch (e) {
+    showToast("음성 출력에 실패했어요. 크롬 브라우저로 열어 보세요");
     if (onDone) onDone(false);
   }
 }
 
-function broadcastNextMatch(times = 3) {
-  if (queue.length === 0) {
-    showToast("대기 1번 경기가 없어요");
-    return;
-  }
+function broadcastSequence(text, times = 3, toastMsg = "") {
   stopBroadcast();
-  const q = queue[0];
-  const names = [...q.a, ...q.b].map(id => fmtShortName(findPlayer(id))).filter(Boolean);
-  const text = `다음 경기 준비하세요. ${names.join(", ")} 님, 곧 입장해 주세요.`;
   isSpeaking = true;
   document.getElementById("btnStopSpeak").disabled = false;
 
@@ -912,8 +1110,31 @@ function broadcastNextMatch(times = 3) {
     });
   };
   runStep(0);
-  showToast("대기 1번 경기 준비 안내를 1초 간격으로 3회 방송합니다");
+  if (toastMsg) showToast(toastMsg);
 }
+
+function broadcastNextMatch(times = 3) {
+  if (queue.length === 0) {
+    showToast("대기 1번 경기가 없어요");
+    return;
+  }
+  const q = queue[0];
+  const names = [...q.a, ...q.b].map(id => fmtShortName(findPlayer(id))).filter(Boolean);
+  const text = `다음 경기 준비하세요. ${names.join(", ")} 님, 곧 입장해 주세요.`;
+  broadcastSequence(text, times, "대기 1번 경기 준비 안내를 1초 간격으로 3회 방송합니다");
+}
+
+window.broadcastCourtStart = function(idx, times = 3) {
+  const c = courts[idx];
+  if (!c || !c.match) {
+    showToast("배정된 경기가 없어요");
+    return;
+  }
+  const aNames = c.match.a.map(id => fmtShortName(findPlayer(id))).filter(Boolean).join(", ");
+  const bNames = c.match.b.map(id => fmtShortName(findPlayer(id))).filter(Boolean).join(", ");
+  const text = `${c.num}번 코트, ${aNames}, 대 ${bNames}, 경기 시작하세요.`;
+  broadcastSequence(text, times, `${c.num}번 코트 경기 시작을 1초 간격으로 ${times}회 방송합니다`);
+};
 
 function renderCourts() {
   const grid = document.getElementById("courtsGrid");
@@ -934,6 +1155,9 @@ function renderCourts() {
     }
 
     const otherCourts = courts.filter(x => x.num !== c.num).map(x => `<option value="${x.num}">${x.num}번과 교체</option>`).join("");
+    const startSpeakBtn = c.match && c.status !== "playing"
+      ? `<button class="btn sm" onclick="broadcastCourtStart(${idx}, 3)">시작 방송</button>`
+      : "";
     const mainBtn = c.status === "playing"
       ? `<button class="btn danger" onclick="finishCourt(${idx})">경기 종료</button>`
       : `<button class="btn green" onclick="startCourt(${idx})" ${c.match ? "" : "disabled"}>경기 시작</button>`;
@@ -951,7 +1175,10 @@ function renderCourts() {
             <option value="">위치 바꾸기</option>
             ${otherCourts}
           </select>
-          ${mainBtn}
+          <div class="court-foot-btns">
+            ${startSpeakBtn}
+            ${mainBtn}
+          </div>
         </div>
       </article>
     `;
@@ -1084,12 +1311,24 @@ window.startCourt = function(idx) {
   c.announced = false;
   persistAll();
   renderAll();
+  broadcastCourtStart(idx, 3);
 };
 
-window.finishCourt = function(idx) {
+function snapshotPlayer(id) {
+  const p = findPlayer(id);
+  if (p) {
+    return { id: p.id, code: p.code || "", name: p.name, nick: p.nick || "", gender: p.gender || "", isGuest: !!p.isGuest };
+  }
+  return { id: id, code: "", name: "탈퇴", nick: "", gender: "", isGuest: true };
+}
+
+function finalizeCourtEnd(idx, resultObj) {
   const c = courts[idx];
-  if (!c.match) return;
+  if (!c || !c.match) return;
   const now = Date.now();
+  if (resultObj) {
+    results.unshift(resultObj);
+  }
   [...c.match.a, ...c.match.b].forEach(id => {
     const p = findPlayer(id);
     if (p) {
@@ -1103,8 +1342,139 @@ window.finishCourt = function(idx) {
   c.announced = false;
   autoAssignCourts();
   persistAll();
+  closeSheet();
   renderAll();
-  showToast(`${c.num}번 코트 경기를 마쳤어요`);
+  if (resultObj) {
+    const wText = resultObj.winner === "A" ? "A팀 승" : resultObj.winner === "B" ? "B팀 승" : "무승부";
+    const sText = (resultObj.scoreA !== null && resultObj.scoreB !== null) ? ` (${resultObj.scoreA}:${resultObj.scoreB})` : "";
+    showToast(`${resultObj.court}번 코트 결과 저장 · ${wText}${sText}`);
+  } else {
+    showToast(`${c.num}번 코트 경기를 마쳤어요 (기록 없음)`);
+  }
+}
+
+window.pickResultWinner = function(w) {
+  pendingWinner = w;
+  updateResultSheetUI();
+};
+
+window.onResultScoreInput = function() {
+  const aEl = document.getElementById("resScoreA");
+  const bEl = document.getElementById("resScoreB");
+  if (!aEl || !bEl) return;
+  const aStr = aEl.value.trim();
+  const bStr = bEl.value.trim();
+  if (aStr !== "" && bStr !== "") {
+    const aNum = Number(aStr);
+    const bNum = Number(bStr);
+    if (!isNaN(aNum) && !isNaN(bNum)) {
+      if (aNum > bNum) pendingWinner = "A";
+      else if (bNum > aNum) pendingWinner = "B";
+      else pendingWinner = "D";
+      updateResultSheetUI();
+    }
+  }
+};
+
+function updateResultSheetUI() {
+  const boxA = document.getElementById("resBoxA");
+  const boxB = document.getElementById("resBoxB");
+  const btnA = document.getElementById("resWinA");
+  const btnB = document.getElementById("resWinB");
+  const btnD = document.getElementById("resWinD");
+  if (boxA) boxA.className = "result-team-box" + (pendingWinner === "A" ? " win-a" : "");
+  if (boxB) boxB.className = "result-team-box" + (pendingWinner === "B" ? " win-b" : "");
+  if (btnA) btnA.className = "win-pick" + (pendingWinner === "A" ? " active-a" : "");
+  if (btnB) btnB.className = "win-pick" + (pendingWinner === "B" ? " active-b" : "");
+  if (btnD) btnD.className = "win-pick" + (pendingWinner === "D" ? " active-d" : "");
+  const saveBtn = document.getElementById("btnSaveResult");
+  if (saveBtn) saveBtn.disabled = !pendingWinner;
+}
+
+window.saveCourtResult = function() {
+  const idx = pendingFinishIdx;
+  const c = courts[idx];
+  if (!c || !c.match) { closeSheet(); return; }
+  const aEl = document.getElementById("resScoreA");
+  const bEl = document.getElementById("resScoreB");
+  const aStr = aEl ? aEl.value.trim() : "";
+  const bStr = bEl ? bEl.value.trim() : "";
+  let scoreA = aStr !== "" ? parseInt(aStr, 10) : null;
+  let scoreB = bStr !== "" ? parseInt(bStr, 10) : null;
+  if (isNaN(scoreA)) scoreA = null;
+  if (isNaN(scoreB)) scoreB = null;
+  let winner = pendingWinner;
+  if (!winner && scoreA !== null && scoreB !== null) {
+    winner = scoreA > scoreB ? "A" : scoreB > scoreA ? "B" : "D";
+  }
+  if (!winner) {
+    showToast("승패를 선택하거나 점수를 입력해 주세요");
+    return;
+  }
+  const elapsedSec = c.startedAt ? Math.max(0, Math.floor((Date.now() - c.startedAt) / 1000)) : 0;
+  const rec = {
+    id: "r_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+    ts: Date.now(),
+    court: c.num,
+    durationSec: elapsedSec,
+    teamA: c.match.a.map(snapshotPlayer),
+    teamB: c.match.b.map(snapshotPlayer),
+    winner: winner,
+    scoreA: scoreA,
+    scoreB: scoreB
+  };
+  finalizeCourtEnd(idx, rec);
+};
+
+window.skipCourtResult = function() {
+  const idx = pendingFinishIdx;
+  finalizeCourtEnd(idx, null);
+};
+
+window.finishCourt = function(idx) {
+  const c = courts[idx];
+  if (!c || !c.match) return;
+  pendingFinishIdx = idx;
+  pendingWinner = "";
+  const aHtml = c.match.a.map(id => fmtNameHtml(findPlayer(id))).join("<br>");
+  const bHtml = c.match.b.map(id => fmtNameHtml(findPlayer(id))).join("<br>");
+  const elapsed = c.startedAt ? fmtTime(Date.now() - c.startedAt) : "00:00";
+
+  openSheet(`
+    <div class="sheet-head">
+      <h2 class="sheet-title">${c.num}번 코트 경기 결과 입력</h2>
+      <button type="button" class="btn sm" onclick="closeSheet()">취소</button>
+    </div>
+    <div class="sheet-body">
+      <div style="font-size:13px;color:var(--quiet)">경기 시간 ${elapsed} · <b>승패만 눌러도 저장</b>되고, 점수는 원하시면 같이 입력하세요.</div>
+      <div class="result-teams">
+        <div class="result-team-box" id="resBoxA">
+          <div style="font-size:12px;font-weight:800;color:var(--team-a)">A팀</div>
+          <div style="font-size:15px;font-weight:700;line-height:1.4">${aHtml}</div>
+          <input type="number" inputmode="numeric" min="0" max="99" class="score-inp" id="resScoreA" placeholder="점수" oninput="onResultScoreInput()">
+        </div>
+        <div class="result-vs">VS</div>
+        <div class="result-team-box" id="resBoxB">
+          <div style="font-size:12px;font-weight:800;color:var(--team-b)">B팀</div>
+          <div style="font-size:15px;font-weight:700;line-height:1.4">${bHtml}</div>
+          <input type="number" inputmode="numeric" min="0" max="99" class="score-inp" id="resScoreB" placeholder="점수" oninput="onResultScoreInput()">
+        </div>
+      </div>
+      <div style="font-size:13px;font-weight:700">승패 선택</div>
+      <div class="win-btn-row">
+        <button type="button" class="win-pick" id="resWinA" onclick="pickResultWinner('A')">A팀 승</button>
+        <button type="button" class="win-pick" id="resWinD" onclick="pickResultWinner('D')">무승부</button>
+        <button type="button" class="win-pick" id="resWinB" onclick="pickResultWinner('B')">B팀 승</button>
+      </div>
+      <div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;margin-top:4px">
+        <button type="button" class="btn sm" onclick="skipCourtResult()">기록 없이 종료</button>
+        <div style="display:flex;gap:8px">
+          <button type="button" class="btn" onclick="closeSheet()">취소</button>
+          <button type="button" class="btn primary" id="btnSaveResult" onclick="saveCourtResult()" disabled>저장하고 종료</button>
+        </div>
+      </div>
+    </div>
+  `);
 };
 
 window.swapCourt = function(idx, targetNumStr) {
@@ -1200,7 +1570,7 @@ document.getElementById("btnNewMeeting").onclick = () => {
     </div>
     <div class="sheet-body">
       <div style="font-size:14px;color:var(--quiet);line-height:1.5">
-        현재 진행 중인 코트와 대기줄을 비우고, 오늘 참석자들의 게임 수(G)와 대기 시간을 0으로 초기화할까요? (등록 회원 명단은 그대로 유지돼요)
+        현재 진행 중인 코트와 대기줄을 비우고, 오늘 참석자들의 게임 수(G)와 대기 시간을 0으로 초기화할까요? (등록 회원 명단과 <b>경기 결과 분석 기록</b>은 그대로 유지돼요)
       </div>
       <div style="display:flex;gap:8px;justify-content:flex-end">
         <button class="btn" onclick="closeSheet()">취소</button>
@@ -1325,6 +1695,287 @@ document.getElementById("sheetContent").addEventListener("click", e => {
 });
 
 document.getElementById("btnAttendees").onclick = () => renderAttendeesSheet();
+
+/* Stats / Analysis Sheet */
+function getPeriodStart(period) {
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  if (period === "day") return startOfToday;
+  if (period === "week") return startOfToday - 6 * 24 * 60 * 60 * 1000;
+  return startOfToday - 29 * 24 * 60 * 60 * 1000;
+}
+
+function getPeriodLabel(period) {
+  if (period === "day") return "일일 (오늘)";
+  if (period === "week") return "일주 (최근 7일)";
+  return "한달 (최근 30일)";
+}
+
+function playerKey(p) {
+  if (!p) return "unknown";
+  if (p.code) return "m_" + p.code;
+  return "g_" + (p.name || p.id);
+}
+
+function computeStats(period) {
+  const minTs = getPeriodStart(period);
+  const filtered = results.filter(r => r && r.ts >= minTs);
+  const map = {};
+
+  function ensurePlayer(p) {
+    const k = playerKey(p);
+    if (!map[k]) {
+      const liveM = p.code ? members.find(x => x.code === p.code) : null;
+      map[k] = {
+        key: k,
+        name: liveM ? liveM.name : p.name,
+        nick: liveM ? liveM.nick : (p.nick || ""),
+        gender: liveM ? liveM.gender : (p.gender || ""),
+        isGuest: !!p.isGuest,
+        games: 0, wins: 0, losses: 0, draws: 0,
+        scoredGames: 0, ptsFor: 0, ptsAgainst: 0
+      };
+    }
+    return map[k];
+  }
+
+  filtered.forEach(r => {
+    const hasScore = (typeof r.scoreA === "number" && typeof r.scoreB === "number");
+    (r.teamA || []).forEach(p => {
+      const st = ensurePlayer(p);
+      st.games += 1;
+      if (r.winner === "A") st.wins += 1;
+      else if (r.winner === "B") st.losses += 1;
+      else st.draws += 1;
+      if (hasScore) {
+        st.scoredGames += 1;
+        st.ptsFor += r.scoreA;
+        st.ptsAgainst += r.scoreB;
+      }
+    });
+    (r.teamB || []).forEach(p => {
+      const st = ensurePlayer(p);
+      st.games += 1;
+      if (r.winner === "B") st.wins += 1;
+      else if (r.winner === "A") st.losses += 1;
+      else st.draws += 1;
+      if (hasScore) {
+        st.scoredGames += 1;
+        st.ptsFor += r.scoreB;
+        st.ptsAgainst += r.scoreA;
+      }
+    });
+  });
+
+  const ranking = Object.keys(map).map(k => {
+    const s = map[k];
+    const decided = s.wins + s.losses;
+    s.winRate = decided > 0 ? Math.round((s.wins / decided) * 100) : 0;
+    s.diff = s.ptsFor - s.ptsAgainst;
+    return s;
+  });
+
+  ranking.sort((a, b) => {
+    if (b.wins !== a.wins) return b.wins - a.wins;
+    if (b.winRate !== a.winRate) return b.winRate - a.winRate;
+    if (b.diff !== a.diff) return b.diff - a.diff;
+    if (b.games !== a.games) return b.games - a.games;
+    return a.name.localeCompare(b.name, "ko");
+  });
+
+  let prevKey = "";
+  let prevRank = 0;
+  ranking.forEach((s, i) => {
+    const tieKey = `${s.wins}_${s.winRate}_${s.diff}`;
+    if (i === 0) { s.rank = 1; }
+    else if (tieKey === prevKey) { s.rank = prevRank; }
+    else { s.rank = i + 1; }
+    prevKey = tieKey;
+    prevRank = s.rank;
+  });
+
+  return { matches: filtered, ranking: ranking };
+}
+
+function fmtDateShort(ts) {
+  const d = new Date(ts);
+  return `${d.getMonth() + 1}/${d.getDate()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+
+function fmtPlayerSimpleHtml(p) {
+  if (!p) return "";
+  const liveM = p.code ? members.find(x => x.code === p.code) : null;
+  const name = liveM ? liveM.name : p.name;
+  const gender = liveM ? liveM.gender : (p.gender || "");
+  if (gender === "남") return `<span class="gender-m">${name}</span>`;
+  if (gender === "여") return `<span class="gender-f">${name}</span>`;
+  return `<span>${name}</span>`;
+}
+
+window.setStatsPeriod = function(period) {
+  statsPeriod = period;
+  confirmDeleteResultId = null;
+  renderStatsSheet();
+};
+
+window.askDeleteResult = function(id) {
+  confirmDeleteResultId = (confirmDeleteResultId === id) ? null : id;
+  renderStatsSheet();
+};
+
+window.deleteResultConfirm = function(id) {
+  results = results.filter(r => r.id !== id);
+  confirmDeleteResultId = null;
+  persistAll();
+  renderStatsSheet();
+  showToast("경기 기록을 삭제했어요");
+};
+
+window.copyStatsSummary = function() {
+  const data = computeStats(statsPeriod);
+  const label = getPeriodLabel(statsPeriod);
+  const lines = [`[팀베일리 배드민턴 ${label} 랭킹]`, `총 ${data.matches.length}경기 · 참여 ${data.ranking.length}명`, ""];
+  if (data.ranking.length === 0) {
+    lines.push("아직 기록된 경기가 없습니다.");
+  } else {
+    data.ranking.slice(0, 15).forEach(s => {
+      const medal = s.rank === 1 ? "🥇" : s.rank === 2 ? "🥈" : s.rank === 3 ? "🥉" : `${s.rank}위`;
+      const scorePart = s.scoredGames > 0 ? ` · 득실 ${s.diff >= 0 ? "+" : ""}${s.diff}` : "";
+      const drawPart = s.draws > 0 ? ` ${s.draws}무` : "";
+      lines.push(`${medal} ${s.name}: ${s.wins}승 ${s.losses}패${drawPart} (승률 ${s.winRate}%${scorePart})`);
+    });
+  }
+  const text = lines.join("\n");
+  const escaped = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  openSheet(`
+    <div class="sheet-head">
+      <h2 class="sheet-title">📋 단톡방 공유용 텍스트</h2>
+      <button type="button" class="btn sm" onclick="renderStatsSheet()">뒤로</button>
+    </div>
+    <div class="sheet-body">
+      <div style="font-size:13px;color:var(--quiet)">아래 글을 길게 눌러 복사한 뒤 단톡방에 붙여 넣어 주세요.</div>
+      <textarea readonly id="copyStatsArea" style="width:100%;min-height:220px;border-radius:12px;border:1px solid var(--line);background:var(--fill);color:var(--text);padding:12px;font-family:inherit;font-size:13.5px;line-height:1.5;resize:vertical;user-select:text;-webkit-user-select:text">${escaped}</textarea>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button type="button" class="btn sm" onclick="selectCopyStatsArea()">전체 선택</button>
+        <button type="button" class="btn primary sm" onclick="renderStatsSheet()">분석 화면으로</button>
+      </div>
+    </div>
+  `);
+  setTimeout(selectCopyStatsArea, 80);
+};
+
+window.selectCopyStatsArea = function() {
+  const ta = document.getElementById("copyStatsArea");
+  if (!ta) return;
+  try {
+    ta.focus();
+    ta.select();
+    if (ta.setSelectionRange) ta.setSelectionRange(0, ta.value.length);
+  } catch (e) {}
+};
+
+function renderStatsSheet() {
+  const data = computeStats(statsPeriod);
+  const topWin = data.ranking.length > 0 ? data.ranking[0].wins + "승" : "-";
+  const hasAnyScore = data.ranking.some(s => s.scoredGames > 0);
+
+  let rankHtml = `<div style="color:var(--quiet);font-size:13.5px;padding:12px 4px;text-align:center">이 기간에 기록된 경기가 아직 없어요.<br>코트에서 <b>경기 종료</b>를 눌러 승패나 점수를 저장해 보세요!</div>`;
+  if (data.ranking.length > 0) {
+    rankHtml = `
+      <div class="rank-table-wrap">
+        <table class="rank-table">
+          <thead>
+            <tr>
+              <th>순위</th>
+              <th class="name-col">이름</th>
+              <th>전적</th>
+              <th>승률</th>
+              ${hasAnyScore ? "<th>득실</th>" : ""}
+              <th>경기</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${data.ranking.map(s => {
+              const rankStr = s.rank === 1 ? "🥇 1" : s.rank === 2 ? "🥈 2" : s.rank === 3 ? "🥉 3" : String(s.rank);
+              const nameCls = s.gender === "남" ? "gender-m" : s.gender === "여" ? "gender-f" : "";
+              const recStr = s.draws > 0 ? `${s.wins}승 ${s.losses}패 ${s.draws}무` : `${s.wins}승 ${s.losses}패`;
+              const diffStr = s.scoredGames > 0 ? (s.diff > 0 ? `+${s.diff}` : String(s.diff)) : "-";
+              return `
+                <tr>
+                  <td style="font-weight:800">${rankStr}</td>
+                  <td class="name-col" style="font-weight:700"><span class="${nameCls}">${s.name}</span></td>
+                  <td>${recStr}</td>
+                  <td style="font-weight:700">${s.winRate}%</td>
+                  ${hasAnyScore ? `<td>${diffStr}</td>` : ""}
+                  <td>${s.games}G</td>
+                </tr>
+              `;
+            }).join("")}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  let logHtml = "";
+  if (data.matches.length > 0) {
+    logHtml = `
+      <div style="font-size:14px;font-weight:700;margin-top:6px">경기 기록 (${data.matches.length}경기)</div>
+      ${data.matches.map(r => {
+        const aHtml = (r.teamA || []).map(fmtPlayerSimpleHtml).join("·");
+        const bHtml = (r.teamB || []).map(fmtPlayerSimpleHtml).join("·");
+        const scoreStr = (typeof r.scoreA === "number" && typeof r.scoreB === "number") ? `${r.scoreA} : ${r.scoreB}` : "";
+        const badgeCls = r.winner === "A" ? "a" : r.winner === "B" ? "b" : "d";
+        const badgeText = r.winner === "A" ? "A팀 승" : r.winner === "B" ? "B팀 승" : "무승부";
+        const isConfirm = confirmDeleteResultId === r.id;
+        return `
+          <div class="match-log-item">
+            <div class="match-log-top">
+              <span>${fmtDateShort(r.ts)} · ${r.court}번 코트</span>
+              <div style="display:flex;gap:6px;align-items:center">
+                <span class="res-badge ${badgeCls}">${badgeText}${scoreStr ? " · " + scoreStr : ""}</span>
+                ${isConfirm
+                  ? `<button type="button" class="btn sm danger" onclick="deleteResultConfirm('${r.id}')">확인 삭제</button><button type="button" class="btn sm" onclick="askDeleteResult('${r.id}')">취소</button>`
+                  : `<button type="button" class="btn sm" onclick="askDeleteResult('${r.id}')">삭제</button>`
+                }
+              </div>
+            </div>
+            <div class="match-log-main">
+              <span><span class="team-tag a">A</span> ${aHtml} <span style="color:var(--quiet);font-size:12px">vs</span> <span class="team-tag b">B</span> ${bHtml}</span>
+            </div>
+          </div>
+        `;
+      }).join("")}
+    `;
+  }
+
+  openSheet(`
+    <div class="sheet-head">
+      <h2 class="sheet-title">📊 경기 결과 분석</h2>
+      <div style="display:flex;gap:6px">
+        <button type="button" class="btn sm primary" onclick="copyStatsSummary()">📋 복사</button>
+        <button type="button" class="btn sm" onclick="closeSheet()">닫기</button>
+      </div>
+    </div>
+    <div class="sheet-body">
+      <div class="stats-tabs">
+        <button type="button" class="stats-tab ${statsPeriod === 'day' ? 'active' : ''}" onclick="setStatsPeriod('day')">일일 (오늘)</button>
+        <button type="button" class="stats-tab ${statsPeriod === 'week' ? 'active' : ''}" onclick="setStatsPeriod('week')">일주 (7일)</button>
+        <button type="button" class="stats-tab ${statsPeriod === 'month' ? 'active' : ''}" onclick="setStatsPeriod('month')">한달 (30일)</button>
+      </div>
+      <div class="kpi-row">
+        <div class="kpi-box"><div class="kpi-label">총 경기</div><div class="kpi-val">${data.matches.length}</div></div>
+        <div class="kpi-box"><div class="kpi-label">참여 인원</div><div class="kpi-val">${data.ranking.length}명</div></div>
+        <div class="kpi-box"><div class="kpi-label">최다승</div><div class="kpi-val">${topWin}</div></div>
+      </div>
+      <div style="font-size:14px;font-weight:700">등수 (승수 → 승률 → 득실순)</div>
+      ${rankHtml}
+      ${logHtml}
+    </div>
+  `);
+}
+
+document.getElementById("btnStats").onclick = () => renderStatsSheet();
 
 /* Members Sheet */
 function renderMembersSheet(editCode = null) {
