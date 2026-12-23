@@ -881,14 +881,15 @@
     background: var(--card);
     color: var(--text);
     border-radius: 10px;
-    min-height: 40px;
-    min-width: 58px;
-    padding: 0 13px;
+    min-height: 44px;
+    min-width: 74px;
+    padding: 0 16px;
     font: inherit;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 800;
     cursor: pointer;
     white-space: nowrap;
+    flex-shrink: 0;
   }
   .inline-score-btn {
     appearance: none;
@@ -1333,16 +1334,17 @@ function autoAssignCourts() {
   if (changed) {
     persistAll();
     if (newlyReady.length > 0) {
-      setTimeout(() => {
+      const autoT = setTimeout(() => {
         const parts = newlyReady.map(c => {
-          const aNames = c.match.a.map(id => fmtShortName(findPlayer(id))).filter(Boolean).join(", ");
-          const bNames = c.match.b.map(id => fmtShortName(findPlayer(id))).filter(Boolean).join(", ");
+          const aNames = c.match ? c.match.a.map(id => fmtShortName(findPlayer(id))).filter(Boolean).join(", ") : "";
+          const bNames = c.match ? c.match.b.map(id => fmtShortName(findPlayer(id))).filter(Boolean).join(", ") : "";
           return `${c.num}번 코트, ${aNames}, 대 ${bNames}`;
         });
         const text = `${parts.join(". ")}. 경기 시작하세요.`;
         const nums = newlyReady.map(c => c.num + "번").join(", ");
         broadcastSequence(text, 3, `${nums} 입장 대기 · 경기 시작 안내 방송 중`);
       }, 250);
+      speakTimers.push(autoT);
     }
   }
 }
@@ -1717,7 +1719,7 @@ let scorePickerCtx = null;
 window.openScorePicker = function(title, currentVal, onSelect) {
   scorePickerCtx = { onSelect: onSelect };
   const nums = [];
-  for (let i = 0; i <= 30; i++) {
+  for (let i = 0; i <= 25; i++) {
     const active = (currentVal !== "" && currentVal !== null && currentVal !== undefined && Number(currentVal) === i) ? "active" : "";
     nums.push(`<button type="button" class="score-cell-btn ${active}" onclick="pickScoreValue(${i})">${i}</button>`);
   }
@@ -2802,11 +2804,11 @@ function renderStatsSheet() {
           <div class="match-log-item">
             <div class="match-log-top">
               <span>${fmtDateShort(r.ts)} · ${r.court}번 코트</span>
-              <div style="display:flex;gap:6px;align-items:center">
-                <span class="res-badge ${badgeCls}">${badgeText}${scoreStr ? " · " + scoreStr : ""}</span>
+              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
+                <button type="button" class="res-badge ${badgeCls}" style="border:0;cursor:pointer" onclick="openEditResultSheet('${r.id}')">${badgeText}${scoreStr ? " · " + scoreStr : " · 점수입력"}</button>
                 ${isConfirm
                   ? `<button type="button" class="btn sm danger" onclick="deleteResultConfirm('${r.id}')">확인 삭제</button><button type="button" class="btn sm" onclick="askDeleteResult('${r.id}')">취소</button>`
-                  : `<button type="button" class="btn sm" onclick="openEditResultSheet('${r.id}')">수정</button><button type="button" class="btn sm" onclick="askDeleteResult('${r.id}')">삭제</button>`
+                  : `<button type="button" class="btn sm primary" onclick="openEditResultSheet('${r.id}')">점수·팀 수정</button><button type="button" class="btn sm" onclick="askDeleteResult('${r.id}')">삭제</button>`
                 }
               </div>
             </div>
@@ -2842,6 +2844,7 @@ function renderStatsSheet() {
     <div class="sheet-head">
       <h2 class="sheet-title">📊 경기 결과 분석</h2>
       <div style="display:flex;gap:6px">
+        <button type="button" class="btn sm" onclick="openBackupSheet()">💾 백업</button>
         <button type="button" class="btn sm primary" onclick="copyStatsSummary()">📋 복사</button>
         <button type="button" class="btn sm" onclick="closeSheet()">닫기</button>
       </div>
@@ -2995,7 +2998,7 @@ window.openEditResultScorePicker = function(side) {
     onCancel: function() { renderEditResultSheet(); }
   };
   const nums = [];
-  for (let i = 0; i <= 30; i++) {
+  for (let i = 0; i <= 25; i++) {
     const active = (cur !== "" && Number(cur) === i) ? "active" : "";
     nums.push(`<button type="button" class="score-cell-btn ${active}" onclick="pickScoreValue(${i})">${i}</button>`);
   }
@@ -3037,7 +3040,10 @@ function renderMembersSheet(editCode = null) {
   openSheet(`
     <div class="sheet-head">
       <h2 class="sheet-title">회원 관리 (${members.length}명)</h2>
-      <button class="btn sm" onclick="closeSheet()">닫기</button>
+      <div style="display:flex;gap:6px">
+        <button type="button" class="btn sm" onclick="openBackupSheet()">💾 내보내기/가져오기</button>
+        <button type="button" class="btn sm" onclick="closeSheet()">닫기</button>
+      </div>
     </div>
     <div class="sheet-body">
       <div class="form-grid">
@@ -3069,6 +3075,176 @@ function renderMembersSheet(editCode = null) {
 }
 
 document.getElementById("btnMembers").onclick = () => renderMembersSheet();
+
+/* Backup Export / Import (Members + Match Results + Meetings) */
+let pendingImportData = null;
+
+function buildBackupPayload() {
+  return {
+    version: 1,
+    app: "badminton-bracket",
+    exportedAt: new Date().toISOString(),
+    members: members,
+    results: results,
+    meetings: meetings
+  };
+}
+
+window.openBackupSheet = function() {
+  pendingImportData = null;
+  openSheet(`
+    <div class="sheet-head">
+      <h2 class="sheet-title">💾 데이터 내보내기 / 가져오기</h2>
+      <button type="button" class="btn sm" onclick="closeSheet()">닫기</button>
+    </div>
+    <div class="sheet-body">
+      <div style="background:var(--fill);border-radius:12px;padding:12px;font-size:13px;line-height:1.5">
+        현재 저장된 데이터: <b>회원 ${members.length}명</b> · <b>경기 결과 ${results.length}건</b> · <b>모임 기록 ${meetings.length}회</b>
+      </div>
+      <div style="font-size:14px;font-weight:700">📤 내보내기 (백업 파일 저장)</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn primary" style="flex:1" onclick="downloadBackupFile()">JSON 파일로 내보내기</button>
+        <button type="button" class="btn" onclick="showBackupJsonText()">텍스트로 보기</button>
+      </div>
+      <div style="border-top:1px solid var(--line);padding-top:12px;font-size:14px;font-weight:700">📥 가져오기 (백업 복원)</div>
+      <div style="font-size:12.5px;color:var(--quiet)">JSON 백업 파일을 고르거나, 아래 입력창에 백업 텍스트를 붙여 넣어 주세요.</div>
+      <input type="file" id="backupFileInp" accept=".json,application/json" style="font-size:13px" onchange="handleBackupFileSelect(event)">
+      <textarea id="backupPasteInp" placeholder='{"version":1,"members":[...],"results":[...]}' style="width:100%;min-height:92px;border-radius:12px;border:1px solid var(--line);background:var(--fill);color:var(--text);padding:10px;font-family:inherit;font-size:12px"></textarea>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn" style="flex:1" onclick="parseBackupFromTextarea()">텍스트 불러오기</button>
+      </div>
+      <div id="backupPreviewBox" class="hidden" style="background:var(--amber-bg);color:var(--amber);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px">
+        <div id="backupPreviewText" style="font-size:13px;font-weight:700"></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <button type="button" class="btn primary" onclick="applyBackupImport('merge')">기존과 병합</button>
+          <button type="button" class="btn danger" onclick="applyBackupImport('overwrite')">전부 덮어쓰기</button>
+        </div>
+      </div>
+    </div>
+  `);
+};
+
+window.downloadBackupFile = function() {
+  try {
+    const json = JSON.stringify(buildBackupPayload(), null, 2);
+    const blob = new Blob([json], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `badminton-backup-${fmtDateKey(Date.now())}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e) {} }, 2000);
+    showToast("백업 JSON 파일을 내보냈어요");
+  } catch (e) {
+    showBackupJsonText();
+    showToast("파일 저장 대신 텍스트로 보여 드렸어요. 길게 눌러 복사하세요");
+  }
+};
+
+window.showBackupJsonText = function() {
+  const json = JSON.stringify(buildBackupPayload(), null, 2);
+  const escaped = json.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  openSheet(`
+    <div class="sheet-head">
+      <h2 class="sheet-title">백업 JSON 텍스트</h2>
+      <button type="button" class="btn sm" onclick="openBackupSheet()">뒤로</button>
+    </div>
+    <div class="sheet-body">
+      <div style="font-size:13px;color:var(--quiet)">아래 내용을 길게 눌러 전체 복사한 뒤 안전한 곳에 저장하세요.</div>
+      <textarea readonly id="backupJsonOut" style="width:100%;min-height:240px;border-radius:12px;border:1px solid var(--line);background:var(--fill);color:var(--text);padding:10px;font-family:inherit;font-size:12px;user-select:text;-webkit-user-select:text">${escaped}</textarea>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button type="button" class="btn primary sm" onclick="openBackupSheet()">완료</button>
+      </div>
+    </div>
+  `);
+  setTimeout(() => {
+    const ta = document.getElementById("backupJsonOut");
+    if (ta) {
+      try { ta.focus(); ta.select(); if (ta.setSelectionRange) ta.setSelectionRange(0, ta.value.length); } catch (e) {}
+    }
+  }, 80);
+};
+
+function showBackupPreview(data) {
+  if (!data || typeof data !== "object") {
+    showToast("올바른 백업 JSON 형식이 아니에요");
+    return;
+  }
+  const mArr = Array.isArray(data.members) ? data.members : [];
+  const rArr = Array.isArray(data.results) ? data.results : [];
+  const mtgArr = Array.isArray(data.meetings) ? data.meetings : [];
+  if (mArr.length === 0 && rArr.length === 0 && mtgArr.length === 0) {
+    showToast("불러올 회원/경기 데이터가 비어 있어요");
+    return;
+  }
+  pendingImportData = { members: mArr, results: rArr, meetings: mtgArr };
+  const box = document.getElementById("backupPreviewBox");
+  const txt = document.getElementById("backupPreviewText");
+  if (txt) txt.textContent = `불러올 데이터: 회원 ${mArr.length}명 · 경기 결과 ${rArr.length}건 · 모임 기록 ${mtgArr.length}회`;
+  if (box) box.classList.remove("hidden");
+}
+
+window.handleBackupFileSelect = function(evt) {
+  const file = evt && evt.target && evt.target.files ? evt.target.files[0] : null;
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function() {
+    try {
+      const parsed = JSON.parse(String(reader.result || ""));
+      showBackupPreview(parsed);
+    } catch (e) {
+      showToast("JSON 파일을 읽지 못했어요");
+    }
+  };
+  reader.readAsText(file, "utf-8");
+};
+
+window.parseBackupFromTextarea = function() {
+  const ta = document.getElementById("backupPasteInp");
+  const raw = ta ? ta.value.trim() : "";
+  if (!raw) {
+    showToast("먼저 백업 JSON 텍스트를 붙여 넣어 주세요");
+    return;
+  }
+  try {
+    showBackupPreview(JSON.parse(raw));
+  } catch (e) {
+    showToast("JSON 형식이 올바르지 않아요");
+  }
+};
+
+window.applyBackupImport = function(mode) {
+  if (!pendingImportData) return;
+  const imp = pendingImportData;
+  if (mode === "overwrite") {
+    members = imp.members;
+    results = imp.results;
+    meetings = imp.meetings;
+  } else {
+    // merge by code / id
+    const mMap = {};
+    members.forEach(m => { if (m && m.code) mMap[m.code] = m; });
+    imp.members.forEach(m => { if (m && m.code) mMap[m.code] = m; });
+    members = Object.keys(mMap).map(k => mMap[k]);
+
+    const rMap = {};
+    results.forEach(r => { if (r && r.id) rMap[r.id] = r; });
+    imp.results.forEach(r => { if (r && r.id) rMap[r.id] = r; });
+    results = Object.keys(rMap).map(k => rMap[k]).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+
+    const mtgMap = {};
+    meetings.forEach(x => { if (x && x.id) mtgMap[x.id] = x; });
+    imp.meetings.forEach(x => { if (x && x.id) mtgMap[x.id] = x; });
+    meetings = Object.keys(mtgMap).map(k => mtgMap[k]).sort((a, b) => (b.endedAt || 0) - (a.endedAt || 0));
+  }
+  pendingImportData = null;
+  persistAll();
+  closeSheet();
+  renderAll();
+  showToast(mode === "overwrite" ? "백업 데이터로 덮어썼어요" : "백업 데이터를 병합했어요");
+};
 
 window.saveMember = function(editCode) {
   const name = document.getElementById("mName").value.trim();
