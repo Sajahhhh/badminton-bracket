@@ -1231,6 +1231,8 @@ if (!Array.isArray(pendingResults)) pendingResults = [];
 let meetings = loadJSON("tb_meetings", []);
 if (!Array.isArray(meetings)) meetings = [];
 let currentSessionStart = loadJSON("tb_session_start", 0);
+let currentSessionTitle = loadJSON("tb_session_title", "정기모임");
+let currentSessionDate = loadJSON("tb_session_date", "");
 if (!currentSessionStart) {
   currentSessionStart = Date.now();
   saveJSON("tb_session_start", currentSessionStart);
@@ -1255,6 +1257,8 @@ function persistAll() {
   saveJSON("tb_pending_results", pendingResults);
   saveJSON("tb_meetings", meetings);
   saveJSON("tb_session_start", currentSessionStart);
+  saveJSON("tb_session_title", currentSessionTitle);
+  saveJSON("tb_session_date", currentSessionDate);
 }
 
 function showToast(msg) {
@@ -2169,6 +2173,24 @@ function getPairHistoryCounts() {
   return counts;
 }
 
+function isMMvsFF(a, b) {
+  const ga = a.map(p => p ? p.gender : "");
+  const gb = b.map(p => p ? p.gender : "");
+  const aMM = ga[0] === "남" && ga[1] === "남";
+  const aFF = ga[0] === "여" && ga[1] === "여";
+  const bMM = gb[0] === "남" && gb[1] === "남";
+  const bFF = gb[0] === "여" && gb[1] === "여";
+  return (aMM && bFF) || (aFF && bMM);
+}
+
+function getMatchGenderScore(four) {
+  // Lower is better: 0 = 남복(4남)/여복(4여)/혼복(2남2여), 1 = 3:1 or unknown, 2 = 남남vs여여
+  const m = four.filter(p => p && p.gender === "남").length;
+  const f = four.filter(p => p && p.gender === "여").length;
+  if ((m === 4 && f === 0) || (m === 0 && f === 4) || (m === 2 && f === 2)) return 0;
+  return 1;
+}
+
 function bestBalancedSplit(four) {
   const splits = [
     [[0, 1], [2, 3]],
@@ -2176,18 +2198,49 @@ function bestBalancedSplit(four) {
     [[0, 3], [1, 2]]
   ];
   let best = splits[0];
-  let bestDiff = Infinity;
+  let bestCost = Infinity;
   const r = four.map(getPlayerRating);
   splits.forEach(sp => {
+    const tA = [four[sp[0][0]], four[sp[0][1]]];
+    const tB = [four[sp[1][0]], four[sp[1][1]]];
     const sumA = r[sp[0][0]] + r[sp[0][1]];
     const sumB = r[sp[1][0]] + r[sp[1][1]];
     const d = Math.abs(sumA - sumB);
-    if (d < bestDiff) {
-      bestDiff = d;
+    // Heavily penalize 남남 vs 여여 so 혼복(남여 vs 남여) is always chosen instead
+    const penalty = isMMvsFF(tA, tB) ? 10000 : 0;
+    const cost = d + penalty;
+    if (cost < bestCost) {
+      bestCost = cost;
       best = sp;
     }
   });
   return [four[best[0][0]], four[best[0][1]], four[best[1][0]], four[best[1][1]]];
+}
+
+function pickPreferredGenderFour(orderedPool) {
+  // Try first 4; if not clean 남복/여복/혼복, search ordered pool for clean 4
+  const first = orderedPool.slice(0, 4);
+  if (getMatchGenderScore(first) === 0) return first;
+  const n = Math.min(orderedPool.length, 12);
+  let bestFour = first;
+  let bestIdxSum = Infinity;
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      for (let k = j + 1; k < n; k++) {
+        for (let l = k + 1; l < n; l++) {
+          const cand = [orderedPool[i], orderedPool[j], orderedPool[k], orderedPool[l]];
+          if (getMatchGenderScore(cand) === 0) {
+            const sum = i + j + k + l;
+            if (sum < bestIdxSum) {
+              bestIdxSum = sum;
+              bestFour = cand;
+            }
+          }
+        }
+      }
+    }
+  }
+  return bestFour;
 }
 
 function openAutoPickSheet() {
@@ -2247,23 +2300,23 @@ window.applyAutoPick = function(mode) {
 
   if (mode === "wait_balance") {
     const sorted = [...avail].sort((a, b) => a.waitSince - b.waitSince);
-    chosen = bestBalancedSplit(sorted.slice(0, 4));
+    chosen = bestBalancedSplit(pickPreferredGenderFour(sorted));
     label = "오래 쉰 순 + 밸런스";
   } else if (mode === "few_games") {
     const sorted = [...avail].sort((a, b) => (a.games - b.games) || (a.waitSince - b.waitSince));
-    chosen = bestBalancedSplit(sorted.slice(0, 4));
+    chosen = bestBalancedSplit(pickPreferredGenderFour(sorted));
     label = "게임 수 적은 순";
   } else if (mode === "similar_rank") {
     const sorted = [...avail].sort((a, b) => getPlayerRating(b) - getPlayerRating(a));
     const maxStart = Math.max(0, sorted.length - 4);
     const startIdx = Math.floor(Math.random() * (maxStart + 1));
-    chosen = bestBalancedSplit(sorted.slice(startIdx, startIdx + 4));
+    chosen = bestBalancedSplit(pickPreferredGenderFour(sorted.slice(startIdx).concat(sorted.slice(0, startIdx))));
     label = "비슷한 실력끼리";
   } else if (mode === "gender_match") {
     const males = avail.filter(p => p.gender === "남").sort((a, b) => a.waitSince - b.waitSince);
     const females = avail.filter(p => p.gender === "여").sort((a, b) => a.waitSince - b.waitSince);
     if (males.length >= 2 && females.length >= 2) {
-      chosen = [males[0], females[0], males[1], females[1]];
+      chosen = bestBalancedSplit([males[0], females[0], males[1], females[1]]);
       label = "혼복(남+여 vs 남+여)";
     } else if (males.length >= 4) {
       chosen = bestBalancedSplit(males.slice(0, 4));
@@ -2278,11 +2331,11 @@ window.applyAutoPick = function(mode) {
     }
   } else if (mode === "fresh_mix") {
     const pairCounts = getPairHistoryCounts();
-    let bestFour = avail.slice(0, 4);
+    let bestFour = pickPreferredGenderFour([...avail].sort((a, b) => a.waitSince - b.waitSince));
     let bestScore = Infinity;
-    for (let trial = 0; trial < 40; trial++) {
+    for (let trial = 0; trial < 50; trial++) {
       const pool = [...avail].sort(() => Math.random() - 0.5).slice(0, 4);
-      let s = 0;
+      let s = getMatchGenderScore(pool) * 1000;
       const keys = pool.map(playerKey);
       for (let i = 0; i < 4; i++) {
         for (let j = i + 1; j < 4; j++) {
@@ -2299,16 +2352,18 @@ window.applyAutoPick = function(mode) {
     chosen = bestBalancedSplit(bestFour);
     label = "안 만나본 조합";
   } else {
-    // balance: sample combinations from waiting pool and pick minimum rating diff
-    let bestCombo = bestBalancedSplit(avail.slice(0, 4));
-    let bestDiff = Infinity;
-    const tries = avail.length <= 6 ? 25 : 40;
+    // balance: prefer 남복/여복/혼복 first, then minimize rating diff
+    let bestCombo = bestBalancedSplit(pickPreferredGenderFour([...avail].sort((a, b) => a.waitSince - b.waitSince)));
+    let bestCost = Infinity;
+    const tries = avail.length <= 6 ? 30 : 50;
     for (let t = 0; t < tries; t++) {
       const pool = [...avail].sort(() => Math.random() - 0.5).slice(0, 4);
       const sp = bestBalancedSplit(pool);
       const diff = Math.abs((getPlayerRating(sp[0]) + getPlayerRating(sp[1])) - (getPlayerRating(sp[2]) + getPlayerRating(sp[3])));
-      if (diff < bestDiff) {
-        bestDiff = diff;
+      const gPen = getMatchGenderScore(pool) * 1000 + (isMMvsFF([sp[0], sp[1]], [sp[2], sp[3]]) ? 10000 : 0);
+      const cost = diff + gPen;
+      if (cost < bestCost) {
+        bestCost = cost;
         bestCombo = sp;
       }
     }
@@ -2381,23 +2436,36 @@ document.getElementById("sheetBackdrop").onclick = e => {
   if (e.target.id === "sheetBackdrop") closeSheet();
 };
 
-document.getElementById("btnNewMeeting").onclick = () => {
+window.openNewMeetingForm = function() {
+  const todayStr = fmtDateKey(Date.now());
   openSheet(`
     <div class="sheet-head">
       <h2 class="sheet-title">새 모임 시작</h2>
-      <button class="btn sm" onclick="closeSheet()">닫기</button>
+      <button type="button" class="btn sm" onclick="closeSheet()">닫기</button>
     </div>
     <div class="sheet-body">
-      <div style="font-size:14px;color:var(--quiet);line-height:1.5">
-        현재 진행 중인 코트와 대기줄을 비우고, 오늘 참석자들의 게임 수(G)와 대기 시간을 0으로 초기화할까요? (등록 회원 명단과 <b>경기 결과 분석 기록</b>은 그대로 유지돼요)
+      <div style="font-size:13.5px;color:var(--quiet);line-height:1.5">
+        현재 진행 중인 모임은 <b>지난 모임 기록</b>에 자동 저장하고, 아래 날짜와 이름으로 새 모임을 시작해요.
       </div>
-      <div style="display:flex;gap:8px;justify-content:flex-end">
-        <button class="btn" onclick="closeSheet()">취소</button>
-        <button class="btn danger" onclick="confirmNewMeeting()">초기화하고 시작</button>
+      <div class="form-grid">
+        <div class="full" style="display:flex;flex-direction:column;gap:4px">
+          <label style="font-size:12.5px;font-weight:700;color:var(--quiet)">모임 날짜</label>
+          <input type="date" class="inp full" id="newMeetingDate" value="${todayStr}">
+        </div>
+        <div class="full" style="display:flex;flex-direction:column;gap:4px">
+          <label style="font-size:12.5px;font-weight:700;color:var(--quiet)">모임 이름</label>
+          <input type="text" class="inp full" id="newMeetingTitle" placeholder="예: 정기모임, 번개, 월례대회" value="정기모임">
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:4px">
+        <button type="button" class="btn" onclick="closeSheet()">취소</button>
+        <button type="button" class="btn danger" onclick="confirmNewMeeting()">저장하고 새 모임 시작</button>
       </div>
     </div>
   `);
 };
+
+document.getElementById("btnNewMeeting").onclick = () => openNewMeetingForm();
 
 function fmtDateKey(ts) {
   const d = new Date(ts);
@@ -2431,7 +2499,8 @@ function archiveCurrentMeeting() {
   if (participants.length === 0 && sessionResults.length === 0) return null;
   const entry = {
     id: "mtg_" + now,
-    date: dateStr,
+    date: currentSessionDate || dateStr,
+    title: currentSessionTitle || "정기모임",
     startedAt: currentSessionStart || now,
     endedAt: now,
     attendeeCount: participants.length,
@@ -2444,6 +2513,11 @@ function archiveCurrentMeeting() {
 }
 
 window.confirmNewMeeting = function() {
+  const dateInp = document.getElementById("newMeetingDate");
+  const titleInp = document.getElementById("newMeetingTitle");
+  const nextDate = (dateInp && dateInp.value) ? dateInp.value.trim() : fmtDateKey(Date.now());
+  const nextTitle = (titleInp && titleInp.value.trim()) ? titleInp.value.trim() : "정기모임";
+
   stopBroadcast();
   const archived = archiveCurrentMeeting();
   courts = [
@@ -2457,14 +2531,16 @@ window.confirmNewMeeting = function() {
   isExitMode = false;
   const now = Date.now();
   currentSessionStart = now;
+  currentSessionDate = nextDate;
+  currentSessionTitle = nextTitle;
   attendees.forEach(a => { a.games = 0; a.waitSince = now; });
   persistAll();
   closeSheet();
   renderAll();
   if (archived) {
-    showToast(`${archived.date} 모임(${archived.attendeeCount}명·${archived.matchCount}경기) 저장 후 새 모임을 시작했어요`);
+    showToast(`${archived.date} ${archived.title}(${archived.attendeeCount}명·${archived.matchCount}경기) 저장 후 [${nextDate} ${nextTitle}] 시작!`);
   } else {
-    showToast("새 모임을 시작했어요");
+    showToast(`[${nextDate} ${nextTitle}] 모임을 시작했어요`);
   }
 };
 
@@ -2489,14 +2565,14 @@ function showStartupMeetingPrompt() {
     <div class="sheet-body">
       <div style="font-size:14px;line-height:1.6">
         진행 중인 기존 모임 기록이 있어요.<br>
-        <span style="color:var(--quiet);font-size:13px">시작일 ${lastDate} · 참석 ${attendees.length}명 · 기록된 경기 ${sessionMatches}경기</span>
+        <span style="color:var(--quiet);font-size:13px">${currentSessionDate || lastDate} · <b>${currentSessionTitle || "정기모임"}</b> · 참석 ${attendees.length}명 · ${sessionMatches}경기</span>
       </div>
       <div style="font-size:12.5px;color:var(--quiet)">
-        <b>새 모임 시작</b>을 누르면 오늘 날짜와 경기한 사람들, 경기 결과를 지난 모임에 자동 저장한 뒤 코트를 새로 비워요.
+        <b>새 모임 시작</b>을 누르면 날짜와 모임 이름(기본값: 정기모임)을 정할 수 있고, 기존 기록은 지난 모임에 자동 저장돼요.
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px">
         <button type="button" class="btn primary" style="min-height:48px" onclick="continueExistingMeeting()">기존 모임 이어하기</button>
-        <button type="button" class="btn danger" style="min-height:48px" onclick="confirmNewMeeting()">새 모임 시작</button>
+        <button type="button" class="btn danger" style="min-height:48px" onclick="openNewMeetingForm()">새 모임 시작</button>
       </div>
     </div>
   `);
@@ -2908,7 +2984,7 @@ function renderStatsSheet() {
         return `
           <div class="match-log-item">
             <div class="match-log-top">
-              <span style="font-weight:800;color:var(--text)">📅 ${mtg.date} · ${mtg.attendeeCount}명 · ${(mtg.results || []).length}경기</span>
+              <span style="font-weight:800;color:var(--text)">📅 ${mtg.date} · ${mtg.title || "정기모임"} · ${mtg.attendeeCount}명 · ${(mtg.results || []).length}경기</span>
               <div style="display:flex;gap:6px;align-items:center">
                 <button type="button" class="btn sm primary" onclick="openMeetingDetail('${mtg.id}')">상세 보기</button>
                 ${isConfirmMtg
@@ -3031,7 +3107,7 @@ window.openMeetingDetail = function(id) {
 
   openSheet(`
     <div class="sheet-head">
-      <h2 class="sheet-title">📅 ${mtg.date} 모임 기록</h2>
+      <h2 class="sheet-title">📅 ${mtg.date} · ${mtg.title || "정기모임"}</h2>
       <div style="display:flex;gap:6px">
         <button type="button" class="btn sm danger" onclick="deleteMeetingConfirm('${mtg.id}')">모임 삭제</button>
         <button type="button" class="btn sm" onclick="renderStatsSheet()">뒤로</button>
