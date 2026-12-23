@@ -269,16 +269,18 @@
     flex-shrink: 0;
   }
   .court-timer-pill {
-    font-size: 18px;
+    font-size: 24px;
     font-weight: 800;
     letter-spacing: -0.02em;
     line-height: 1;
     font-variant-numeric: tabular-nums;
     background: var(--fill);
-    padding: 6px 10px;
-    border-radius: 10px;
+    padding: 7px 14px;
+    border-radius: 12px;
     white-space: nowrap;
     flex-shrink: 0;
+    margin: 0 auto;
+    text-align: center;
   }
   .court-badge {
     font-size: 11.5px;
@@ -298,19 +300,37 @@
     background: var(--amber-bg);
     color: var(--amber);
   }
-  .court-swap-sel {
-    margin-left: auto;
-    min-height: 30px;
-    padding: 0 6px;
-    font-size: 11.5px;
-    font-weight: 700;
-    border-radius: 8px;
-    border: 1px solid var(--line);
-    background: var(--card);
-    color: var(--quiet);
-    font-family: inherit;
-    max-width: 78px;
+  .court-swap-btn-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    border: 1.5px solid var(--team-a);
+    background: var(--team-a-bg);
+    color: var(--team-a);
+    font-size: 17px;
+    font-weight: 800;
     flex-shrink: 0;
+    overflow: hidden;
+  }
+  .court-swap-btn-wrap .swap-icon {
+    pointer-events: none;
+    line-height: 1;
+  }
+  .court-swap-btn-wrap select.court-swap-sel {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+    font-size: 14px;
   }
   .court-body-row {
     display: flex;
@@ -1116,6 +1136,13 @@ let results = loadJSON("tb_results", []);
 if (!Array.isArray(results)) results = [];
 let pendingResults = loadJSON("tb_pending_results", []);
 if (!Array.isArray(pendingResults)) pendingResults = [];
+let meetings = loadJSON("tb_meetings", []);
+if (!Array.isArray(meetings)) meetings = [];
+let currentSessionStart = loadJSON("tb_session_start", 0);
+if (!currentSessionStart) {
+  currentSessionStart = Date.now();
+  saveJSON("tb_session_start", currentSessionStart);
+}
 let statsPeriod = "day";
 let pendingFinishIdx = -1;
 let pendingWinner = "";
@@ -1134,6 +1161,8 @@ function persistAll() {
   saveJSON("tb_settings", settings);
   saveJSON("tb_results", results);
   saveJSON("tb_pending_results", pendingResults);
+  saveJSON("tb_meetings", meetings);
+  saveJSON("tb_session_start", currentSessionStart);
 }
 
 function showToast(msg) {
@@ -1402,10 +1431,13 @@ function renderCourts() {
           <span class="court-num">${c.num}번</span>
           <span class="court-timer-pill" data-court-timer="${idx}">${elapsed}</span>
           <span class="court-badge ${badgeClass}">${badgeText}</span>
-          <select class="court-swap-sel" onchange="swapCourt(${idx}, this.value); this.value='';" aria-label="${c.num}번 코트 위치 교체">
-            <option value="">교체</option>
-            ${otherCourts}
-          </select>
+          <span class="court-swap-btn-wrap" title="${c.num}번 코트 위치 교체">
+            <span class="swap-icon">⇄</span>
+            <select class="court-swap-sel" onchange="swapCourt(${idx}, this.value); this.value='';" aria-label="${c.num}번 코트 위치 교체">
+              <option value="">교체할 코트 선택</option>
+              ${otherCourts}
+            </select>
+          </span>
         </div>
         <div class="court-body-row">
           <div class="court-players">${playersHtml}</div>
@@ -1933,8 +1965,53 @@ document.getElementById("btnNewMeeting").onclick = () => {
   `);
 };
 
+function fmtDateKey(ts) {
+  const d = new Date(ts);
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+
+function archiveCurrentMeeting() {
+  const now = Date.now();
+  const dateStr = fmtDateKey(currentSessionStart || now);
+  const sessionResults = results.filter(r => r && r.ts >= currentSessionStart);
+  const playedMap = {};
+  attendees.forEach(a => {
+    const k = a.code ? "m_" + a.code : "g_" + a.name;
+    playedMap[k] = {
+      name: a.name,
+      nick: a.nick || "",
+      gender: a.gender || "",
+      isGuest: !!a.isGuest,
+      games: a.games || 0
+    };
+  });
+  sessionResults.forEach(r => {
+    [...(r.teamA || []), ...(r.teamB || [])].forEach(p => {
+      const k = p.code ? "m_" + p.code : "g_" + p.name;
+      if (!playedMap[k]) {
+        playedMap[k] = { name: p.name, nick: p.nick || "", gender: p.gender || "", isGuest: !!p.isGuest, games: 0 };
+      }
+    });
+  });
+  const participants = Object.keys(playedMap).map(k => playedMap[k]);
+  if (participants.length === 0 && sessionResults.length === 0) return null;
+  const entry = {
+    id: "mtg_" + now,
+    date: dateStr,
+    startedAt: currentSessionStart || now,
+    endedAt: now,
+    attendeeCount: participants.length,
+    participants: participants,
+    matchCount: sessionResults.length,
+    results: sessionResults
+  };
+  meetings.unshift(entry);
+  return entry;
+}
+
 window.confirmNewMeeting = function() {
   stopBroadcast();
+  const archived = archiveCurrentMeeting();
   courts = [
     { num: 1, match: null, status: "empty", startedAt: null, announced: false },
     { num: 2, match: null, status: "empty", startedAt: null, announced: false },
@@ -1942,13 +2019,54 @@ window.confirmNewMeeting = function() {
   ];
   queue = [];
   selectedIds = [];
+  pendingResults = [];
+  isExitMode = false;
   const now = Date.now();
+  currentSessionStart = now;
   attendees.forEach(a => { a.games = 0; a.waitSince = now; });
   persistAll();
   closeSheet();
   renderAll();
-  showToast("새 모임을 시작했어요");
+  if (archived) {
+    showToast(`${archived.date} 모임(${archived.attendeeCount}명·${archived.matchCount}경기) 저장 후 새 모임을 시작했어요`);
+  } else {
+    showToast("새 모임을 시작했어요");
+  }
 };
+
+window.continueExistingMeeting = function() {
+  closeSheet();
+  showToast("기존 모임을 이어서 진행해요");
+};
+
+function showStartupMeetingPrompt() {
+  try {
+    if (sessionStorage.getItem("tb_startup_checked") === "1") return;
+    sessionStorage.setItem("tb_startup_checked", "1");
+  } catch (e) {}
+  const hasExisting = attendees.length > 0 || queue.length > 0 || courts.some(c => c.match) || pendingResults.length > 0;
+  if (!hasExisting) return;
+  const lastDate = fmtDateKey(currentSessionStart || Date.now());
+  const sessionMatches = results.filter(r => r && r.ts >= currentSessionStart).length;
+  openSheet(`
+    <div class="sheet-head">
+      <h2 class="sheet-title">모임 진행 선택</h2>
+    </div>
+    <div class="sheet-body">
+      <div style="font-size:14px;line-height:1.6">
+        진행 중인 기존 모임 기록이 있어요.<br>
+        <span style="color:var(--quiet);font-size:13px">시작일 ${lastDate} · 참석 ${attendees.length}명 · 기록된 경기 ${sessionMatches}경기</span>
+      </div>
+      <div style="font-size:12.5px;color:var(--quiet)">
+        <b>새 모임 시작</b>을 누르면 오늘 날짜와 경기한 사람들, 경기 결과를 지난 모임에 자동 저장한 뒤 코트를 새로 비워요.
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px">
+        <button type="button" class="btn primary" style="min-height:48px" onclick="continueExistingMeeting()">기존 모임 이어하기</button>
+        <button type="button" class="btn danger" style="min-height:48px" onclick="confirmNewMeeting()">새 모임 시작</button>
+      </div>
+    </div>
+  `);
+}
 
 /* Attendees Sheet */
 function getChoseong(str) {
@@ -2022,7 +2140,7 @@ function renderAttendeesSheet(noticeMsg = "") {
               <div class="att-cell-name">${fmtNameHtml(a)}</div>
               <div class="att-cell-meta">${a.isGuest ? "게스트" : (a.grade || "회원")}${isBusy ? " · 배정됨" : ""}</div>
             </div>
-            <button type="button" class="btn sm ${isBusy ? '' : 'danger'}" data-action="remove-att" data-id="${a.id}" style="min-height:32px;padding:0 8px;font-size:11.5px;flex-shrink:0">${isBusy ? "중" : "취소"}</button>
+            <button type="button" class="btn sm ${isBusy ? '' : 'danger'}" data-action="remove-att" data-id="${a.id}" style="min-height:32px;padding:0 8px;font-size:11.5px;flex-shrink:0">${isBusy ? "경기중" : "퇴장"}</button>
           </div>
         `;}).join("")}
       </div>
@@ -2346,6 +2464,25 @@ function renderStatsSheet() {
     `;
   }
 
+  let mtgHtml = "";
+  if (meetings.length > 0) {
+    mtgHtml = `
+      <div style="font-size:14px;font-weight:700;margin-top:8px">지난 모임 기록 (${meetings.length}회)</div>
+      ${meetings.slice(0, 10).map(mtg => {
+        const namesStr = (mtg.participants || []).map(p => p.name).join(", ");
+        return `
+          <div class="match-log-item">
+            <div class="match-log-top">
+              <span style="font-weight:800;color:var(--text)">📅 ${mtg.date}</span>
+              <span>참석 ${mtg.attendeeCount}명 · ${mtg.matchCount}경기</span>
+            </div>
+            <div style="font-size:12.5px;color:var(--quiet);line-height:1.45">${namesStr || "기록된 참석자 없음"}</div>
+          </div>
+        `;
+      }).join("")}
+    `;
+  }
+
   openSheet(`
     <div class="sheet-head">
       <h2 class="sheet-title">📊 경기 결과 분석</h2>
@@ -2368,6 +2505,7 @@ function renderStatsSheet() {
       <div style="font-size:14px;font-weight:700">등수 (승수 → 승률 → 득실순)</div>
       ${rankHtml}
       ${logHtml}
+      ${mtgHtml}
     </div>
   `);
 }
@@ -2468,6 +2606,7 @@ setInterval(() => {
 }, 1000);
 
 renderAll();
+showStartupMeetingPrompt();
 </script>
 </body>
 </html>
