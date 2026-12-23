@@ -1799,7 +1799,7 @@ let scorePickerCtx = null;
 window.openScorePicker = function(title, currentVal, onSelect) {
   scorePickerCtx = { onSelect: onSelect };
   const nums = [];
-  for (let i = 0; i <= 25; i++) {
+  for (let i = 0; i <= 35; i++) {
     const active = (currentVal !== "" && currentVal !== null && currentVal !== undefined && Number(currentVal) === i) ? "active" : "";
     nums.push(`<button type="button" class="score-cell-btn ${active}" onclick="pickScoreValue(${i})">${i}</button>`);
   }
@@ -2184,11 +2184,15 @@ function isMMvsFF(a, b) {
 }
 
 function getMatchGenderScore(four) {
-  // Lower is better: 0 = 남복(4남)/여복(4여)/혼복(2남2여), 1 = 3:1 or unknown, 2 = 남남vs여여
+  // Lower is better:
+  // 0 = 남복(4남) / 여복(4여) (1순위)
+  // 1 = 혼복(2남2여) (2순위)
+  // 2 = 인원 안 맞을 때 성별 무관 (3순위)
   const m = four.filter(p => p && p.gender === "남").length;
   const f = four.filter(p => p && p.gender === "여").length;
-  if ((m === 4 && f === 0) || (m === 0 && f === 4) || (m === 2 && f === 2)) return 0;
-  return 1;
+  if ((m === 4 && f === 0) || (m === 0 && f === 4)) return 0;
+  if (m === 2 && f === 2) return 1;
+  return 2;
 }
 
 function bestBalancedSplit(four) {
@@ -2218,23 +2222,24 @@ function bestBalancedSplit(four) {
 }
 
 function pickPreferredGenderFour(orderedPool) {
-  // Try first 4; if not clean 남복/여복/혼복, search ordered pool for clean 4
+  // Priority: 1순위 남복(4남)/여복(4여) → 2순위 혼복(2남2여) → 3순위 인원 안 맞으면 성별 무관(orderedPool 앞 4명)
   const first = orderedPool.slice(0, 4);
-  if (getMatchGenderScore(first) === 0) return first;
-  const n = Math.min(orderedPool.length, 12);
+  const firstScore = getMatchGenderScore(first);
+  if (firstScore === 0) return first;
+  const n = Math.min(orderedPool.length, 16);
   let bestFour = first;
-  let bestIdxSum = Infinity;
+  let bestScore = firstScore;
+  let bestIdxSum = firstScore < 2 ? (0 + 1 + 2 + 3) : Infinity;
   for (let i = 0; i < n; i++) {
     for (let j = i + 1; j < n; j++) {
       for (let k = j + 1; k < n; k++) {
         for (let l = k + 1; l < n; l++) {
           const cand = [orderedPool[i], orderedPool[j], orderedPool[k], orderedPool[l]];
-          if (getMatchGenderScore(cand) === 0) {
-            const sum = i + j + k + l;
-            if (sum < bestIdxSum) {
-              bestIdxSum = sum;
-              bestFour = cand;
-            }
+          const sc = getMatchGenderScore(cand);
+          if (sc < bestScore || (sc === bestScore && sc < 2 && (i + j + k + l) < bestIdxSum)) {
+            bestScore = sc;
+            bestIdxSum = i + j + k + l;
+            bestFour = cand;
           }
         }
       }
@@ -2280,7 +2285,7 @@ function openAutoPickSheet() {
         </button>
         <button type="button" class="auto-mode-btn" onclick="applyAutoPick('gender_match')">
           <div class="auto-mode-title">👫 성별 맞춤</div>
-          <div class="auto-mode-desc">혼복(남+여) 우선, 안 되면 남복·여복 맞추기</div>
+          <div class="auto-mode-desc">남복·여복 1순위 → 혼복 2순위 → 성별 무관 밸런스</div>
         </button>
       </div>
     </div>
@@ -2315,19 +2320,29 @@ window.applyAutoPick = function(mode) {
   } else if (mode === "gender_match") {
     const males = avail.filter(p => p.gender === "남").sort((a, b) => a.waitSince - b.waitSince);
     const females = avail.filter(p => p.gender === "여").sort((a, b) => a.waitSince - b.waitSince);
-    if (males.length >= 2 && females.length >= 2) {
-      chosen = bestBalancedSplit([males[0], females[0], males[1], females[1]]);
-      label = "혼복(남+여 vs 남+여)";
-    } else if (males.length >= 4) {
+    const canM = males.length >= 4;
+    const canF = females.length >= 4;
+    if (canM && canF) {
+      if (males[0].waitSince <= females[0].waitSince) {
+        chosen = bestBalancedSplit(males.slice(0, 4));
+        label = "남복";
+      } else {
+        chosen = bestBalancedSplit(females.slice(0, 4));
+        label = "여복";
+      }
+    } else if (canM) {
       chosen = bestBalancedSplit(males.slice(0, 4));
       label = "남복";
-    } else if (females.length >= 4) {
+    } else if (canF) {
       chosen = bestBalancedSplit(females.slice(0, 4));
       label = "여복";
+    } else if (males.length >= 2 && females.length >= 2) {
+      chosen = bestBalancedSplit([males[0], females[0], males[1], females[1]]);
+      label = "혼복(남+여 vs 남+여)";
     } else {
       const sorted = [...avail].sort((a, b) => a.waitSince - b.waitSince);
       chosen = bestBalancedSplit(sorted.slice(0, 4));
-      label = "성별 혼합 + 밸런스";
+      label = "성별 무관 밸런스";
     }
   } else if (mode === "fresh_mix") {
     const pairCounts = getPairHistoryCounts();
@@ -3251,7 +3266,7 @@ window.openEditResultScorePicker = function(side) {
     onCancel: function() { renderEditResultSheet(); }
   };
   const nums = [];
-  for (let i = 0; i <= 25; i++) {
+  for (let i = 0; i <= 35; i++) {
     const active = (cur !== "" && Number(cur) === i) ? "active" : "";
     nums.push(`<button type="button" class="score-cell-btn ${active}" onclick="pickScoreValue(${i})">${i}</button>`);
   }
