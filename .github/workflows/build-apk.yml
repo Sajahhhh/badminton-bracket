@@ -23,8 +23,29 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Verify JS syntax
+        run: |
+          node -e '
+            const fs = require("fs");
+            const html = fs.readFileSync("www/index.html", "utf8");
+            const m = html.match(/<script>([\s\S]*)<\/script>/);
+            if (!m) throw new Error("No script tag found");
+            new Function(m[1]);
+            console.log("JS syntax OK");
+          '
+
       - name: Add Android platform
         run: npx cap add android
+
+      - name: Verify Android 8.0 (API 26) compatibility
+        run: |
+          grep -E "minSdkVersion|targetSdkVersion|compileSdkVersion" android/variables.gradle
+          MIN_SDK=$(grep -oE "minSdkVersion\s*=\s*[0-9]+" android/variables.gradle | grep -oE "[0-9]+" | head -n1)
+          echo "Detected minSdkVersion=${MIN_SDK}"
+          if [ -z "${MIN_SDK}" ] || [ "${MIN_SDK}" -gt 26 ]; then
+            echo "minSdkVersion (${MIN_SDK}) is higher than 26 (Android 8.0)!"
+            exit 1
+          fi
 
       - name: Build debug APK
         run: |
